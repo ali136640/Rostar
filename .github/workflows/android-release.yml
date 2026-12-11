@@ -36,18 +36,18 @@ jobs:
           export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           echo "ANDROID_HOME=$ANDROID_HOME" | tee -a "$GITHUB_ENV"
           ls "$ANDROID_HOME/build-tools" | head
-          ls "$ANDROID_HOME/platform-tools" >/dev/null && echo "platform-tools OK"
 
       - name: Restore keystore
         run: |
           echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > release.p12
           ls -l release.p12
 
-      - name: Prepare Capacitor shell
+      - name: Prepare Capacitor shell (isolated)
         run: |
           set -e
-          mkdir -p www
-          echo '<!doctype html><html><body>loading</body></html>' > www/index.html
+          mkdir -p apkshell/www
+          cd apkshell
+          echo '<!doctype html><html><body>ok</body></html>' > www/index.html
           cat > capacitor.config.json <<'JSON'
           {
             "appId": "store.fertilier.app",
@@ -67,23 +67,23 @@ jobs:
           }
           JSON
           npm init -y >/dev/null
-          npm pkg set name=rostar-shell >/dev/null
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets@3 --no-audit --no-fund --loglevel=error
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets@3 --no-audit --no-fund --legacy-peer-deps
           npx cap add android
 
       - name: Generate icons and splash
         run: |
           set -e
+          cd apkshell
           mkdir -p assets
-          cp public/pwa-512x512.png assets/icon.png
-          cp public/pwa-512x512.png assets/icon-foreground.png
-          cp public/pwa-512x512.png assets/splash.png
+          cp ../public/pwa-512x512.png assets/icon.png
+          cp ../public/pwa-512x512.png assets/icon-foreground.png
+          cp ../public/pwa-512x512.png assets/splash.png
           npx @capacitor/assets generate --android
 
       - name: Build release APK (Gradle)
         run: |
           set -e
-          cd android
+          cd apkshell/android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
@@ -93,7 +93,7 @@ jobs:
           export PATH="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1):$PATH"
           command -v zipalign || { echo "zipalign not found"; exit 1; }
           command -v apksigner || { echo "apksigner not found"; exit 1; }
-          UNSIGNED=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          UNSIGNED=apkshell/android/app/build/outputs/apk/release/app-release-unsigned.apk
           test -f "$UNSIGNED" || { echo "unsigned apk missing"; exit 1; }
           zipalign -f -p 4 "$UNSIGNED" aligned.apk
           apksigner sign --ks release.p12 --ks-key-alias "${{ secrets.ANDROID_KEY_ALIAS }}" --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" --out fertilierstore-latest.apk aligned.apk
