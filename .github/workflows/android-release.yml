@@ -30,8 +30,13 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Locate Android SDK (preinstalled)
+        run: |
+          set -e
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" | tee -a "$GITHUB_ENV"
+          ls "$ANDROID_HOME/build-tools" | head
+          ls "$ANDROID_HOME/platform-tools" >/dev/null && echo "platform-tools OK"
 
       - name: Restore keystore
         run: |
