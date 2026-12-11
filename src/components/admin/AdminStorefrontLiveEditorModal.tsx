@@ -30,7 +30,7 @@ import {
   getPublicProductImageUrl,
   resolveStorefrontGalleryItems,
 } from '../../data/seoCatalogMeta';
-import { getProductImageAlt, getProductImageSrc } from '../../data/productDefaultImages';
+import { getProductImageAlt, getProductImageSrc, resolveFallbackProductImagePath } from '../../data/productDefaultImages';
 import { uploadProductPhotoViaUnifiedPipeline } from '../../utils/productMediaUpload';
 import { FieldHelpTooltip } from '../FieldHelpTooltip';
 import {
@@ -42,7 +42,7 @@ import {
 } from '../../utils/storeStorage';
 import { inferProductDefaultsFromName } from '../../utils/productSmartDefaults';
 import { getAdminAuthHeaders } from '../../utils/sessionTokenStore';
-import { resolveApiUrl, resolveAssetOrApiUrl } from '../../utils/apiBase';
+import { resolveApiUrl, resolveAssetOrApiUrl, applyImageFallback } from '../../utils/apiBase';
 import { IRAN_PROVINCES } from '../../data/iranCities';
 import { resolveCoords } from '../../data/iranCityCoords';
 import { toFa } from '../../utils/formatFa';
@@ -756,6 +756,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   <img
                     src={resolveAssetOrApiUrl(settingsDraft.appLogoDataUrl, 'pwa-192x192.png')}
                     alt="پیش‌نمایش لوگو"
+                    onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
                     className="w-12 h-12 rounded-xl object-cover border border-stone-200"
                   />
                   <span className="text-[11px] text-stone-600 dark:text-stone-300">پیش‌نمایش لوگوی فعلی هدر و فوتر</span>
@@ -1101,6 +1102,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                         : getProductImageSrc(productDraft)
                     }
                     alt={productDraft.name}
+                    onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(productDraft))}
                     className="w-full h-32 object-cover rounded-xl border border-stone-200 dark:border-stone-700 bg-white"
                   />
                   <div className="sm:col-span-2 space-y-2">
@@ -1217,7 +1219,12 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                                 : 'border-stone-200 dark:border-stone-700'
                             }`}
                           >
-                            <img src={cp.src} alt={cp.alt} className="w-full h-full object-cover" />
+                            <img
+                              src={cp.src}
+                              alt={cp.alt}
+                              onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(productDraft))}
+                              className="w-full h-full object-cover"
+                            />
                             <span
                               className={`absolute bottom-0 right-0 px-1 text-[8px] font-bold text-white ${
                                 cpIdx === 0 ? 'bg-emerald-700/90' : 'bg-stone-900/75'
@@ -1239,6 +1246,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                         <img
                           src={resolveAssetOrApiUrl(g.src, 'img/products/vermicompost-grade-a.webp')}
                           alt={g.alt || productDraft.name}
+                          onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(productDraft))}
                           className="w-14 h-12 rounded-lg object-cover border border-stone-200 shrink-0"
                         />
                       )}
@@ -2921,6 +2929,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                 <img
                   src={getPublicProductImageUrl(articleDraft.coverImage || 'img/products/vermicompost-grade-a.webp')}
                   alt={articleDraft.coverAlt || articleDraft.title}
+                  onError={(e) => applyImageFallback(e, 'img/products/vermicompost-grade-a.webp')}
                   className="w-full h-24 object-cover rounded-xl border border-stone-200"
                 />
                 <div className="sm:col-span-2 space-y-2">

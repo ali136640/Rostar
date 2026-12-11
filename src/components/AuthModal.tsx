@@ -422,7 +422,7 @@ export function AuthModal({
                 src={resolvedLogoSrc}
                 alt={workshopName}
                 onError={(e) => {
-                  const fallback = resolvePublicAssetUrl('pwa-192x192.png');
+                  const fallback = resolvePublicAssetUrl('pwa-512x512.png');
                   if (!e.currentTarget.dataset.fallbackApplied) {
                     e.currentTarget.dataset.fallbackApplied = '1';
                     e.currentTarget.src = fallback;

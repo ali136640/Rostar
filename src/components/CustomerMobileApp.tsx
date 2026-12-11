@@ -43,7 +43,7 @@ import {
 import { UnifiedAudioTimeline } from './UnifiedAudioTimeline';
 import { StoreProduct, PackageOption, CartItem, CustomerOrder, UserAccount, OrderStatus, WorkshopStoreSettings, CustomerReviewItem, CustomerQuestionItem } from '../types/storefront';
 import { getStoreProducts } from '../data/storefrontProducts';
-import { getProductImageSrc, getProductImageAlt } from '../data/productDefaultImages';
+import { getProductImageSrc, getProductImageAlt, resolveFallbackProductImagePath } from '../data/productDefaultImages';
 import { SeoHeadManager } from './SeoHeadManager';
 import {
   EnamadBadge,
@@ -125,7 +125,7 @@ import {
   fetchReadyVoiceClipIndex,
   VOICE_CLIP_UPDATED_EVENT,
 } from '../utils/voiceClipStorage';
-import { resolveApiUrl, resolveAssetOrApiUrl, resolvePublicAssetUrl, buildGithubPagesUrl, normalizeBaseUrl, sanitizeSafeHttpUrl, getExecutedPageUrl } from '../utils/apiBase';
+import { resolveApiUrl, resolveAssetOrApiUrl, resolvePublicAssetUrl, applyImageFallback, buildGithubPagesUrl, normalizeBaseUrl, sanitizeSafeHttpUrl, getExecutedPageUrl } from '../utils/apiBase';
 import {
   resolveDeviceCachedImageUrl,
   markProductOpened,
@@ -1219,7 +1219,7 @@ export function CustomerMobileApp({
   };
 
   // Dynamic app branding & feature flags from Admin Settings
-  const appLogoSrc = resolveAssetOrApiUrl(storeSettings.appLogoDataUrl, 'pwa-192x192.png');
+  const appLogoSrc = resolveAssetOrApiUrl(storeSettings.appLogoDataUrl, 'pwa-512x512.png');
   const activePublicSiteUrl =
     normalizeBaseUrl(storeSettings.telegramWebAppUrl) ||
     (storeSettings.githubPagesEnabled
@@ -2750,6 +2750,7 @@ export function CustomerMobileApp({
             <img
               src={appLogoSrc}
               alt={activeStoreName}
+              onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
               className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-white/25 bg-white shrink-0"
             />
             <div className="min-w-0">
@@ -3901,6 +3902,7 @@ export function CustomerMobileApp({
                     <img
                       src={appLogoSrc}
                       alt={storeSettings.workshopName}
+                      onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
                       className="w-11 h-11 rounded-xl object-cover border border-stone-200 dark:border-stone-700 bg-white shrink-0 shadow-xs"
                     />
                     <div className="min-w-0">
@@ -4320,10 +4322,11 @@ export function CustomerMobileApp({
                     return (
                       <div className="rounded-2xl bg-gradient-to-br from-emerald-950 via-stone-900 to-teal-950 text-white p-4 border border-emerald-700/50 shadow-[0_18px_36px_-14px_rgba(6,78,59,0.55)] space-y-3 text-center">
                         <div className="flex flex-col items-center gap-1.5">
-                          <div className="w-12 h-12 rounded-2xl bg-white/10 border border-emerald-400/50 p-1 shadow-md overflow-hidden">
+                          <div className="w-12 h-12 rounded-2xl bg-white border border-emerald-400/60 p-0.5 shadow-md overflow-hidden">
                             <img
                               src={appLogoSrc}
                               alt={storeSettings.workshopName}
+                              onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
                               className="w-full h-full object-cover rounded-xl"
                             />
                           </div>
@@ -4424,10 +4427,11 @@ export function CustomerMobileApp({
                             src={
                               (storeSettings.trustBadgeMode || 'app_logo') === 'custom_image' &&
                               storeSettings.trustBadgeImageDataUrl
-                                ? resolveAssetOrApiUrl(storeSettings.trustBadgeImageDataUrl, 'pwa-192x192.png')
+                                ? resolveAssetOrApiUrl(storeSettings.trustBadgeImageDataUrl, 'pwa-512x512.png')
                                 : appLogoSrc
                             }
                             alt={storeSettings.trustBadgeTitle || 'نشان اعتبار و اصالت فروشگاه'}
+                            onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
                             className="w-full h-full object-contain rounded-xl"
                           />
                         </div>
@@ -7374,6 +7378,9 @@ export function CustomerMobileApp({
                             <img
                               src={resolveAssetOrApiUrl(rev.photoDataUrl, '')}
                               alt={rev.customerName}
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
                               className="w-full h-48 object-cover border-b border-stone-100 dark:border-stone-800"
                             />
                           )}
@@ -7515,6 +7522,7 @@ export function CustomerMobileApp({
                   <img
                     src={appLogoSrc}
                     alt={storeSettings.workshopName}
+                    onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
                     className="w-9 h-9 rounded-xl object-cover border border-stone-200 dark:border-stone-700 bg-white shrink-0"
                   />
                   <div className="min-w-0">
@@ -8785,6 +8793,7 @@ export function CustomerMobileApp({
                               width={64}
                               height={48}
                               loading="lazy"
+                              onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(csProd))}
                               className="w-12 h-10 rounded-lg object-cover shrink-0 border border-stone-200 dark:border-stone-700"
                             />
                             <div className="min-w-0 flex-1">
@@ -8846,6 +8855,7 @@ export function CustomerMobileApp({
                 <img
                   src={appLogoSrc}
                   alt={storeSettings.workshopName}
+                  onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
                   className="w-14 h-14 rounded-2xl object-cover border-2 border-emerald-800/30 bg-white shrink-0 shadow-xs"
                 />
                 <div className="space-y-1">

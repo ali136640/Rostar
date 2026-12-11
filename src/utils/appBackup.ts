@@ -87,7 +87,7 @@ export interface FullAppBackupSnapshot {
     workshopState: WorkshopAppState;
     voiceClips?: VoiceClip[];
   };
-  /** Present when an admin uploads a raw safari-telegram-db-*.json cloud snapshot */
+  /** Present when an admin uploads a raw Rostar-telegram-db-*.json (or legacy safari-telegram-db-*.json) cloud snapshot */
   rawTelegramSnapshot?: Record<string, any>;
 }
 
@@ -750,7 +750,7 @@ export function downloadBackupJsonFile(snapshot: FullAppBackupSnapshot): void {
     .slice(-6) || '0000';
   const a = document.createElement('a');
   a.href = url;
-  a.download = `safari-biotech-backup-${datePart}-${safeId}.json`;
+  a.download = `Rostar-backup-${datePart}-${safeId}.json`;
   a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();
@@ -844,7 +844,7 @@ export function downloadBackupZipBundle(snapshot: FullAppBackupSnapshot): void {
 
   const zipEntries: ZipBundleEntry[] = [
     {
-      name: `safari-biotech-backup-${datePart}-${safeId}.json`,
+      name: `Rostar-backup-${datePart}-${safeId}.json`,
       content: JSON.stringify(downloadable),
     },
     {
@@ -897,7 +897,7 @@ export function downloadBackupZipBundle(snapshot: FullAppBackupSnapshot): void {
   const url = URL.createObjectURL(zipBlob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `safari-biotech-backup-${datePart}-${safeId}.zip`;
+  a.download = `Rostar-backup-${datePart}-${safeId}.zip`;
   a.rel = 'noopener';
   document.body.appendChild(a);
   a.click();

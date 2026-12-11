@@ -1,6 +1,6 @@
 import React from 'react';
 import { WorkshopStoreSettings } from '../types/storefront';
-import { resolveAssetOrApiUrl } from '../utils/apiBase';
+import { resolveAssetOrApiUrl, applyImageFallback } from '../utils/apiBase';
 import { isIsiriStandardVisible } from '../utils/storeStorage';
 
 interface StoreSealBadgeProps {
@@ -84,6 +84,7 @@ export function StoreSealBadge({
         <img
           src={resolveAssetOrApiUrl(settings.invoiceSealImageDataUrl, 'pwa-192x192.png')}
           alt={sealTitle || 'مهر معتبر فروشگاه'}
+          onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
           className={`${dimensions} object-contain rounded-xl -rotate-3`}
         />
       </div>
@@ -102,6 +103,7 @@ export function StoreSealBadge({
         <img
           src={appLogoSrc}
           alt={sealTitle}
+          onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
           className={size === 'lg' ? 'w-10 h-10 rounded-full object-cover bg-white border' : 'w-8 h-8 rounded-full object-cover bg-white border'}
           style={{ borderColor: palette.border }}
         />

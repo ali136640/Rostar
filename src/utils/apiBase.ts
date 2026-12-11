@@ -138,7 +138,7 @@ export function resolvePublicAssetUrl(assetPath: string): string {
 
 export function resolveAssetOrApiUrl(
   rawUrl?: string | null,
-  fallbackPublicAsset = 'pwa-192x192.png'
+  fallbackPublicAsset = 'pwa-512x512.png'
 ): string {
   const trimmed = String(rawUrl || '').trim();
   if (!trimmed) {
@@ -158,6 +158,18 @@ export function resolveAssetOrApiUrl(
     return resolvePublicAssetUrl(trimmed);
   }
   return trimmed;
+}
+
+export function applyImageFallback(
+  event: { currentTarget: HTMLImageElement },
+  fallbackPublicAsset = 'pwa-512x512.png'
+): void {
+  const img = event?.currentTarget;
+  if (!img) return;
+  const fallbackUrl = resolvePublicAssetUrl(fallbackPublicAsset);
+  if (img.dataset.fallbackApplied === fallbackUrl) return;
+  img.dataset.fallbackApplied = fallbackUrl;
+  img.src = fallbackUrl;
 }
 
 export function initApiBaseFromQueryAndInstallFetchBridge(): void {

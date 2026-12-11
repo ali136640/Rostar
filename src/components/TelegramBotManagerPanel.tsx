@@ -8,7 +8,7 @@ import type {
 } from '../types/storefront';
 import { getAdminAuthHeaders, saveStoreSettings } from '../utils/storeStorage';
 import { parseJsonResponseSafe } from '../utils/safeFetchJson';
-import { resolveApiUrl, normalizeBaseUrl, buildGithubPagesUrl } from '../utils/apiBase';
+import { resolveApiUrl, resolveAssetOrApiUrl, applyImageFallback, normalizeBaseUrl, buildGithubPagesUrl } from '../utils/apiBase';
 import { DEFAULT_BOT_CAPABILITIES, buildDefaultBotDeepLinks } from '../utils/botConfigDefaults';
 import { buildProductDrawerWebAppUrl, buildTelegramStartAppUrl } from '../utils/telegramWebApp';
 import { FieldHelpTooltip } from './FieldHelpTooltip';
@@ -1218,15 +1218,12 @@ export function TelegramBotManagerPanel({
               <div className="bg-[#17212b] px-3.5 py-2.5 flex items-center justify-between border-b border-white/10">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-full bg-emerald-700/90 border border-white/20 flex items-center justify-center shrink-0 overflow-hidden text-base font-bold">
-                    {settings.appLogoDataUrl ? (
-                      <img
-                        src={settings.appLogoDataUrl}
-                        alt={workshopDisplayName}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span>🌱</span>
-                    )}
+                    <img
+                      src={resolveAssetOrApiUrl(settings.appLogoDataUrl, 'pwa-192x192.png')}
+                      alt={workshopDisplayName}
+                      onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
+                      className="w-full h-full object-cover"
+                    />
                   </div>
                   <div className="min-w-0">
                     <div className="font-extrabold text-[12px] text-white truncate">

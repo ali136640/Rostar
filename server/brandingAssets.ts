@@ -366,7 +366,28 @@ export async function syncBrandingAssetsFromSettings(params: {
     const inputExt = detectBufferImageExt(resolved.buffer, resolved.label);
     const tmpInputFile = path.join(tmpDir, `source-logo${inputExt}`);
     fs.writeFileSync(tmpInputFile, resolved.buffer);
-    const tmpInput = inputExt === '.ico' ? `${tmpInputFile}[0]` : tmpInputFile;
+    let tmpInput = inputExt === '.ico' ? `${tmpInputFile}[0]` : tmpInputFile;
+    if (inputExt === '.ico') {
+      try {
+        const { stdout } = await execFileAsync('identify', ['-format', '%[scene] %w\n', tmpInputFile]);
+        let bestScene = 0;
+        let bestWidth = -1;
+        for (const line of String(stdout || '').split('\n')) {
+          const parts = line.trim().split(/\s+/);
+          if (parts.length >= 2) {
+            const sc = Number(parts[0]);
+            const w = Number(parts[1]);
+            if (Number.isFinite(sc) && Number.isFinite(w) && w > bestWidth) {
+              bestWidth = w;
+              bestScene = sc;
+            }
+          }
+        }
+        tmpInput = `${tmpInputFile}[${bestScene}]`;
+      } catch {
+        tmpInput = `${tmpInputFile}[0]`;
+      }
+    }
 
     try {
       const p192 = path.join(publicDir, 'pwa-192x192.png');
@@ -379,6 +400,8 @@ export async function syncBrandingAssetsFromSettings(params: {
       await execFileAsync('convert', [
         tmpInput,
         '-auto-orient',
+        '-filter',
+        'Lanczos',
         '-background',
         'none',
         '-gravity',
@@ -387,12 +410,16 @@ export async function syncBrandingAssetsFromSettings(params: {
         '192x192',
         '-extent',
         '192x192',
+        '-unsharp',
+        '0x0.5+0.5+0.008',
         `PNG32:${p192}`,
       ]);
 
       await execFileAsync('convert', [
         tmpInput,
         '-auto-orient',
+        '-filter',
+        'Lanczos',
         '-background',
         'none',
         '-gravity',
@@ -408,6 +435,8 @@ export async function syncBrandingAssetsFromSettings(params: {
       await execFileAsync('convert', [
         tmpInput,
         '-auto-orient',
+        '-filter',
+        'Lanczos',
         '-background',
         '#064e3b',
         '-gravity',
@@ -424,6 +453,8 @@ export async function syncBrandingAssetsFromSettings(params: {
       await execFileAsync('convert', [
         tmpInput,
         '-auto-orient',
+        '-filter',
+        'Lanczos',
         '-background',
         '#064e3b',
         '-gravity',
@@ -436,10 +467,12 @@ export async function syncBrandingAssetsFromSettings(params: {
         `PNG24:${pApple}`,
       ]);
 
-      // Standard multi-resolution favicon.ico (16, 32, 48, 64)
+      // Multi-resolution favicon.ico preserving crisp 256px PNG frame alongside 128,64,48,32,16
       await execFileAsync('convert', [
         tmpInput,
         '-auto-orient',
+        '-filter',
+        'Lanczos',
         '-background',
         'none',
         '-gravity',
@@ -449,7 +482,7 @@ export async function syncBrandingAssetsFromSettings(params: {
         '-extent',
         '256x256',
         '-define',
-        'icon:auto-resize=64,48,32,16',
+        'icon:auto-resize=256,128,64,48,32,16',
         pFavicon,
       ]);
 
@@ -463,16 +496,36 @@ export async function syncBrandingAssetsFromSettings(params: {
         }
       }
 
-      // Sync icon.svg wrapper with the crisp 192x192 PNG data URI so SVG fallback also shows the real logo
-      const png192Base64 = fs.readFileSync(p192).toString('base64');
-      const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">\n  <image href="data:image/png;base64,${png192Base64}" width="512" height="512" preserveAspectRatio="xMidYMid meet"/>\n</svg>\n`;
+      // Sync icon.svg wrapper with the crisp 512x512 PNG data URI so SVG fallback renders at full sharpness
+      const png512Base64 = fs.readFileSync(p512).toString('base64');
+      const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">\n  <image href="data:image/png;base64,${png512Base64}" width="512" height="512" preserveAspectRatio="xMidYMid meet"/>\n</svg>\n`;
       fs.writeFileSync(pIconSvg, svgContent, 'utf8');
+
+      // When falling back to public:favicon.ico, stabilize hash using the updated pFavicon so subsequent restarts do not regenerate needlessly
+      const finalImageSha256 =
+        resolved.label === 'public:favicon.ico' && fs.existsSync(pFavicon)
+          ? crypto.createHash('sha256').update(fs.readFileSync(pFavicon)).digest('hex')
+          : imageSha256;
+      const finalCombinedHash = crypto
+        .createHash('sha256')
+        .update(
+          JSON.stringify({
+            v: BRANDING_SYNC_VERSION,
+            imageSha256: finalImageSha256,
+            appName: meta.appName,
+            shortName: meta.shortName,
+            appleTitle: meta.appleTitle,
+            description: meta.description,
+            ogImageUrl: meta.ogImageUrl,
+          })
+        )
+        .digest('hex');
 
       // Persist non-secret metadata for GitHub Actions & Vite builds
       const syncRecord = {
         version: BRANDING_SYNC_VERSION,
-        sourceHash: combinedHash,
-        imageSha256,
+        sourceHash: finalCombinedHash,
+        imageSha256: finalImageSha256,
         sourceLabel: resolved.label,
         workshopName: meta.workshopName,
         pwaAppName: meta.appName,
@@ -490,7 +543,7 @@ export async function syncBrandingAssetsFromSettings(params: {
 
       copyBrandingIconsToDir(publicDir, distDir);
 
-      return { ok: true, updated: true, sourceHash: combinedHash };
+      return { ok: true, updated: true, sourceHash: finalCombinedHash };
     } catch (err: any) {
       return {
         ok: false,

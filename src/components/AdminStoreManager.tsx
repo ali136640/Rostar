@@ -38,7 +38,7 @@ import {
 } from 'lucide-react';
 import { CustomerOrder, StoreProduct, PackageOption, OrderStatus, UserAccount, WorkshopStoreSettings, UnitPricingConfig, UnitPriceTier, CartItem, CouponCodeItem, LoyaltyClubTier, CustomerReviewItem, ContactLeadItem, StockNotificationItem, NewsletterSubscriberItem } from '../types/storefront';
 import { getStoreProducts } from '../data/storefrontProducts';
-import { getProductImageAlt, getProductImageSrc } from '../data/productDefaultImages';
+import { getProductImageAlt, getProductImageSrc, resolveFallbackProductImagePath } from '../data/productDefaultImages';
 import {
   loadCustomerOrders,
   updateOrderStatus,
@@ -175,6 +175,7 @@ import {
   resolveApiUrl,
   resolveAssetOrApiUrl,
   resolvePublicAssetUrl,
+  applyImageFallback,
   parseGithubRepoInput,
   buildGithubPagesUrl,
   normalizeBaseUrl,
@@ -5597,6 +5598,7 @@ export function AdminStoreManager({
                         src={imgSrc}
                         alt={prod.name}
                         referrerPolicy="no-referrer"
+                        onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(prod))}
                         className={`w-full h-full object-cover ${prod.isDisabled ? 'grayscale opacity-75' : ''}`}
                       />
                       <div className="absolute top-2 right-2 flex items-center gap-1 flex-wrap">
@@ -5639,6 +5641,7 @@ export function AdminStoreManager({
                             <img
                               src={photo.src}
                               alt={photo.alt || prod.name}
+                              onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(prod))}
                               className="w-full h-full object-cover"
                             />
                             {pIdx === 0 && (
@@ -5809,6 +5812,7 @@ export function AdminStoreManager({
                             src={getProductImageSrc(prod)}
                             alt={prod.name}
                             referrerPolicy="no-referrer"
+                            onError={(e) => applyImageFallback(e, resolveFallbackProductImagePath(prod))}
                             className="w-10 h-8 rounded-lg object-cover border border-stone-200 dark:border-stone-700 shrink-0"
                           />
                           <div>
@@ -6318,6 +6322,7 @@ export function AdminStoreManager({
                             : resolveAssetOrApiUrl(settings.appLogoDataUrl, 'pwa-192x192.png')
                         }
                         alt={settings.trustBadgeTitle || 'نشان اعتبار و اصالت فروشگاه'}
+                        onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
                         className="w-16 h-16 rounded-2xl object-contain bg-white border border-stone-200 dark:border-stone-700 p-1 shadow-xs"
                       />
                     )}
@@ -6461,6 +6466,7 @@ export function AdminStoreManager({
                     <img
                       src={resolveAssetOrApiUrl(settings.pwaAppIconDataUrl || settings.appLogoDataUrl, 'pwa-192x192.png')}
                       alt="آیکون نسخه نصب‌شده"
+                      onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
                       className="w-14 h-14 rounded-2xl object-cover border border-stone-200 dark:border-stone-700 shadow-sm bg-emerald-950"
                     />
                     <span className="text-[10px] font-bold text-stone-800 dark:text-stone-200 max-w-[100px] truncate text-center">
@@ -9558,6 +9564,7 @@ export function AdminStoreManager({
                       <img
                         src={resolveAssetOrApiUrl(snap.data?.settings?.appLogoDataUrl, 'pwa-192x192.png')}
                         alt={snap.summary.workshopName}
+                        onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
                         className="w-10 h-10 rounded-xl object-cover border border-stone-300 dark:border-stone-600 bg-white shrink-0"
                       />
                       <div className="min-w-0">
@@ -11553,6 +11560,9 @@ export function AdminStoreManager({
                           <img
                             src={resolveAssetOrApiUrl(rev.photoDataUrl, '')}
                             alt={rev.customerName}
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                            }}
                             className="w-full h-44 object-cover rounded-xl border border-stone-200 dark:border-stone-700"
                           />
                         )}
@@ -12408,6 +12418,16 @@ export function AdminStoreManager({
                             }
                             alt={modalProdName || 'تصویر محصول'}
                             referrerPolicy="no-referrer"
+                            onError={(e) =>
+                              applyImageFallback(
+                                e,
+                                resolveFallbackProductImagePath({
+                                  id: editingProductId || 'prod-vermicompost-grade-a',
+                                  slug: editingProduct?.slug,
+                                  category: modalProdCategory,
+                                })
+                              )
+                            }
                             className="w-full h-full object-cover"
                           />
                           {isProcessingAiImage && (
@@ -12546,7 +12566,21 @@ export function AdminStoreManager({
                                   : 'border-stone-200 dark:border-stone-700'
                               }`}
                             >
-                              <img src={cp.src} alt={cp.alt} className="w-full h-full object-cover" />
+                              <img
+                                src={cp.src}
+                                alt={cp.alt}
+                                onError={(e) =>
+                                  applyImageFallback(
+                                    e,
+                                    resolveFallbackProductImagePath({
+                                      id: editingProductId || 'prod-vermicompost-grade-a',
+                                      slug: editingProduct?.slug,
+                                      category: modalProdCategory,
+                                    })
+                                  )
+                                }
+                                className="w-full h-full object-cover"
+                              />
                               <span
                                 className={`absolute bottom-0 right-0 px-1 text-[8px] font-bold text-white ${
                                   cpIdx === 0 ? 'bg-emerald-700/90' : 'bg-stone-900/75'
@@ -12565,6 +12599,16 @@ export function AdminStoreManager({
                           <img
                             src={resolveAssetOrApiUrl(gImg.src, 'img/products/vermicompost-grade-a.webp')}
                             alt={gImg.alt || modalProdName || 'تصویر گالری'}
+                            onError={(e) =>
+                              applyImageFallback(
+                                e,
+                                resolveFallbackProductImagePath({
+                                  id: editingProductId || 'prod-vermicompost-grade-a',
+                                  slug: editingProduct?.slug,
+                                  category: modalProdCategory,
+                                })
+                              )
+                            }
                             className="w-12 h-10 rounded-lg object-cover border border-stone-200 shrink-0"
                           />
                         )}

@@ -139,7 +139,7 @@ export function exportWorkshopBackup(state: WorkshopAppState) {
   const a = document.createElement('a');
   const dateStr = state.config.startDate ? state.config.startDate.replace(/\//g, '-') : 'today';
   a.href = url;
-  a.download = `safari-biotech-backup-${state.config.batchCode}-${dateStr}.json`;
+  a.download = `Rostar-backup-${state.config.batchCode}-${dateStr}.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

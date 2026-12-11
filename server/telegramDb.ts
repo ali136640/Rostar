@@ -155,7 +155,12 @@ const CLOUD_DB_FILE = path.join(DATA_DIR, 'telegram-cloud-db.json');
 const MEDIA_CACHE_DIR = path.join(DATA_DIR, 'telegram-media-cache');
 const CUSTOMER_AUTH_SECRET_FILE = path.join(DATA_DIR, 'customer-auth-secret.txt');
 const LEGACY_SAMPLE_ORDER_NUMBER = 'ORD-1403-1082';
-const DB_BACKUP_FILE_PREFIX = 'safari-telegram-db';
+const DB_BACKUP_FILE_PREFIX = 'Rostar-telegram-db';
+
+function isTelegramDbBackupFilename(rawName: unknown): boolean {
+  const lower = String(rawName || '').trim().toLowerCase();
+  return lower.startsWith('rostar-telegram-db') || lower.startsWith('safari-telegram-db');
+}
 const CUSTOMER_TOKEN_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 let cachedCustomerHmacSecret: string | null = null;
@@ -1251,6 +1256,103 @@ export class TelegramCloudDatabaseService {
     return this.downloadTelegramFile(fileId);
   }
 
+  private resolveMissingMediaFallback(
+    fileId: string
+  ): { buffer: Buffer; mimeType: string; filename: string } | null {
+    const cleanFid = String(fileId || '').trim();
+    if (!cleanFid || cleanFid.startsWith('sha:')) return null;
+
+    const meta = this.snapshot.mediaByFileId?.[cleanFid];
+    const fnameLower = String(meta?.filename || '').toLowerCase();
+    const mimeLower = String(meta?.mimeType || '').toLowerCase();
+
+    // Never return an image fallback for missing audio/voice assets
+    if (
+      mimeLower.startsWith('audio/') ||
+      /\.(mp3|wav|ogg|m4a|webm)$/i.test(fnameLower) ||
+      fnameLower.startsWith('tip_') ||
+      fnameLower.startsWith('weather_')
+    ) {
+      return null;
+    }
+
+    const publicDir = path.resolve(process.cwd(), 'public');
+    const needle = `/api/telegram/db/media/${cleanFid}`;
+    const settings = (this.snapshot.settings || {}) as Record<string, any>;
+
+    const isSettingsBrandingImage =
+      fnameLower.startsWith('setting_applogo') ||
+      fnameLower.startsWith('setting_pwaappicon') ||
+      fnameLower.startsWith('setting_trustbadge') ||
+      fnameLower.startsWith('setting_invoiceseal') ||
+      String(settings.appLogoDataUrl || '').includes(needle) ||
+      String(settings.pwaAppIconDataUrl || '').includes(needle) ||
+      String(settings.trustBadgeImageDataUrl || '').includes(needle) ||
+      String(settings.invoiceSealImageDataUrl || '').includes(needle);
+
+    if (isSettingsBrandingImage) {
+      for (const candidateName of ['pwa-512x512.png', 'pwa-192x192.png']) {
+        const p = path.join(publicDir, candidateName);
+        try {
+          if (fs.existsSync(p)) {
+            const buffer = fs.readFileSync(p);
+            if (buffer.length > 0) {
+              return { buffer, mimeType: 'image/png', filename: candidateName };
+            }
+          }
+        } catch {
+          // try next
+        }
+      }
+      return null;
+    }
+
+    let matchedProdId = '';
+    if (fnameLower.startsWith('prod_')) {
+      matchedProdId = fnameLower;
+    } else {
+      for (const [pid, ov] of Object.entries(this.snapshot.productOverrides || {})) {
+        if (!ov || typeof ov !== 'object') continue;
+        const imgUrl = String((ov as any).imageUrl || '');
+        const galleryHit = Array.isArray((ov as any).galleryImages)
+          ? (ov as any).galleryImages.some((g: any) => String(g?.src || '').includes(needle))
+          : false;
+        if (imgUrl.includes(needle) || galleryHit) {
+          matchedProdId = pid.toLowerCase();
+          break;
+        }
+      }
+    }
+
+    if (matchedProdId) {
+      let prodRel = 'img/products/vermicompost-grade-a.webp';
+      if (matchedProdId.includes('traditional-compost') || matchedProdId.includes('thermo')) {
+        prodRel = 'img/products/thermo-compost.webp';
+      } else if (matchedProdId.includes('worm-tea') || matchedProdId.includes('vermi-tea') || matchedProdId.includes('liquid')) {
+        prodRel = 'img/products/vermi-tea-liquid.webp';
+      } else if (matchedProdId.includes('coffee') || matchedProdId.includes('substrate')) {
+        prodRel = 'img/products/coffee-zeolite-substrate.webp';
+      } else if (matchedProdId.includes('zeolite')) {
+        prodRel = 'img/products/agricultural-zeolite.webp';
+      } else if (matchedProdId.includes('earthworm') || matchedProdId.includes('starter')) {
+        prodRel = 'img/products/live-worm-starter.webp';
+      }
+      const p = path.resolve(publicDir, prodRel);
+      try {
+        if (p.startsWith(publicDir + path.sep) && fs.existsSync(p)) {
+          const buffer = fs.readFileSync(p);
+          if (buffer.length > 0) {
+            return { buffer, mimeType: 'image/webp', filename: path.basename(p) };
+          }
+        }
+      } catch {
+        // ignore fs error
+      }
+    }
+
+    return null;
+  }
+
   private async downloadTelegramFile(fileId: string): Promise<{ buffer: Buffer; mimeType: string; filename: string } | null> {
     if (fileId.startsWith('sha:')) {
       const shaHex = fileId.slice(4).trim();
@@ -1642,7 +1744,7 @@ export class TelegramCloudDatabaseService {
           };
         }
         const fname = String(doc.file_name || '');
-        if (!fname.startsWith('safari-telegram-db')) {
+        if (!isTelegramDbBackupFilename(fname)) {
           return {
             ok: true,
             restored: false,
@@ -1819,7 +1921,7 @@ export class TelegramCloudDatabaseService {
         const doc = pinned?.document;
         const fname = String(doc?.file_name || '');
         const remoteFileId = String(doc?.file_id || '').trim();
-        if (!remoteFileId || !fname.startsWith('safari-telegram-db')) {
+        if (!remoteFileId || !isTelegramDbBackupFilename(fname)) {
           return false;
         }
         if (this.snapshot.pinnedFileId && remoteFileId === this.snapshot.pinnedFileId) {
@@ -4292,7 +4394,7 @@ export class TelegramCloudDatabaseService {
     const prevAuditLogs = Array.isArray(this.snapshot.auditLogs) ? [...this.snapshot.auditLogs] : [];
     const prevTwoFactor = this.snapshot.adminTwoFactor ? { ...this.snapshot.adminTwoFactor } : undefined;
 
-    // Format A: TelegramCloudDbSnapshot (safari-telegram-db-*.json)
+    // Format A: TelegramCloudDbSnapshot (Rostar-telegram-db-*.json / safari-telegram-db-*.json)
     const isTelegramCloudFormat =
       Number(raw.version) === 1 &&
       raw.voiceClips &&
@@ -4732,6 +4834,14 @@ export class TelegramCloudDatabaseService {
         }
         const fileData = await this.downloadTelegramFile(fileId);
         if (!fileData) {
+          const fallback = this.resolveMissingMediaFallback(fileId);
+          if (fallback) {
+            res.setHeader('Content-Type', fallback.mimeType);
+            res.setHeader('Cache-Control', 'no-cache');
+            res.setHeader('Content-Length', String(fallback.buffer.length));
+            res.send(fallback.buffer);
+            return;
+          }
           res.status(404).json({ ok: false, error: 'فایل در تلگرام یافت نشد.' });
           return;
         }
@@ -5018,7 +5128,7 @@ export class TelegramCloudDatabaseService {
           const pinned = chatRes.ok ? chatRes.result?.pinned_message : null;
           const doc = pinned?.document;
           const fname = String(doc?.file_name || '');
-          if (doc?.file_id && fname.startsWith(DB_BACKUP_FILE_PREFIX)) {
+          if (doc?.file_id && isTelegramDbBackupFilename(fname)) {
             livePinned = {
               fileId: String(doc.file_id),
               messageId: typeof pinned.message_id === 'number' ? pinned.message_id : undefined,
@@ -5042,7 +5152,7 @@ export class TelegramCloudDatabaseService {
         mergedMap.set(this.snapshot.pinnedFileId, {
           fileId: this.snapshot.pinnedFileId,
           messageId: this.snapshot.pinnedMessageId ?? undefined,
-          filename: 'safari-telegram-db-latest.json',
+          filename: 'Rostar-telegram-db-latest.json',
           createdAt: this.snapshot.lastTelegramSyncAt || this.snapshot.updatedAt,
           summary: 'نسخه پین‌شده ذخیره شده روی سرور',
         });

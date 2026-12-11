@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { resolveAssetOrApiUrl, getExecutedPageUrl } from '../utils/apiBase';
+import { resolveAssetOrApiUrl, applyImageFallback, getExecutedPageUrl } from '../utils/apiBase';
 import {
   Download,
   CheckCircle2,
@@ -62,6 +62,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
             <img
               src={resolvedLogo}
               alt={workshopName}
+              onError={(e) => applyImageFallback(e, 'pwa-192x192.png')}
               className="w-12 h-12 rounded-xl object-cover border border-white/25 bg-white shrink-0 shadow-md"
             />
             <div>

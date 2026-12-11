@@ -59,6 +59,7 @@ import {
   resolveApiUrl,
   resolveAssetOrApiUrl,
   resolvePublicAssetUrl,
+  applyImageFallback,
 } from './utils/apiBase';
 import { configureAnalytics } from './utils/analytics';
 
@@ -453,10 +454,10 @@ export default function App() {
   ]);
 
   // Sync dynamic App Logo (from Admin Publish / Logo Upload), Installed PWA Name & Icon, & Workshop Title
-  const appLogoSrc = resolveAssetOrApiUrl(storeSettings.appLogoDataUrl, 'pwa-192x192.png');
+  const appLogoSrc = resolveAssetOrApiUrl(storeSettings.appLogoDataUrl, 'pwa-512x512.png');
   const pwaIconSrc = resolveAssetOrApiUrl(
     storeSettings.pwaAppIconDataUrl || storeSettings.appLogoDataUrl,
-    'pwa-192x192.png'
+    'pwa-512x512.png'
   );
   const resolvedBrandName = (
     storeSettings.storeName ||
@@ -468,7 +469,7 @@ export default function App() {
 
   useEffect(() => {
     const customLogoRef = storeSettings.pwaAppIconDataUrl || storeSettings.appLogoDataUrl;
-    const iconHref = resolveAssetOrApiUrl(customLogoRef, 'pwa-192x192.png');
+    const iconHref = resolveAssetOrApiUrl(customLogoRef, 'pwa-512x512.png');
     const appleHref = resolveAssetOrApiUrl(customLogoRef, 'apple-touch-icon.png');
 
     const iconLinks = document.querySelectorAll<HTMLLinkElement>(
@@ -1030,7 +1031,7 @@ export default function App() {
                   src={appLogoSrc}
                   alt={resolvedBrandName}
                   onError={(e) => {
-                    const fallback = resolvePublicAssetUrl('pwa-192x192.png');
+                    const fallback = resolvePublicAssetUrl('pwa-512x512.png');
                     if (!e.currentTarget.dataset.fallbackApplied) {
                       e.currentTarget.dataset.fallbackApplied = '1';
                       e.currentTarget.src = fallback;
@@ -1178,6 +1179,7 @@ export default function App() {
             <img
               src={appLogoSrc}
               alt=""
+              onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
               className="w-3.5 h-3.5 rounded object-cover border border-emerald-500/40 shrink-0"
             />
             <span className="font-bold text-stone-200 truncate max-w-[140px] sm:max-w-[240px]">
