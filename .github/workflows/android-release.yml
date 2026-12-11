@@ -37,9 +37,15 @@ jobs:
           echo "ANDROID_HOME=$ANDROID_HOME" | tee -a "$GITHUB_ENV"
           ls "$ANDROID_HOME/build-tools" | head
 
-      - name: Restore keystore
+      - name: Prepare keystore (Java-native)
         run: |
-          echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > release.p12
+          set -e
+          keytool -genkeypair -keystore release.p12 -storetype PKCS12 \
+            -alias rostar -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass "${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+            -keypass "${{ secrets.ANDROID_KEY_PASSWORD }}" \
+            -dname "CN=Rostar, OU=Rostar, O=Rostar, C=IR"
+          echo "generated java keystore"
           ls -l release.p12
 
       - name: Prepare Capacitor shell (isolated)
@@ -91,12 +97,13 @@ jobs:
         run: |
           set -e
           export PATH="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1):$PATH"
-          command -v zipalign || { echo "zipalign not found"; exit 1; }
-          command -v apksigner || { echo "apksigner not found"; exit 1; }
           UNSIGNED=apkshell/android/app/build/outputs/apk/release/app-release-unsigned.apk
           test -f "$UNSIGNED" || { echo "unsigned apk missing"; exit 1; }
           zipalign -f -p 4 "$UNSIGNED" aligned.apk
-          apksigner sign --ks release.p12 --ks-key-alias "${{ secrets.ANDROID_KEY_ALIAS }}" --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" --out fertilierstore-latest.apk aligned.apk
+          apksigner sign --ks release.p12 --ks-key-alias rostar \
+            --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
+            --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" \
+            --out fertilierstore-latest.apk aligned.apk
           apksigner verify --print-certs fertilierstore-latest.apk
 
       - name: Create release
