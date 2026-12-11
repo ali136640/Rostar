@@ -155,7 +155,9 @@ const PHONES_FILE = path.join(DATA_DIR, 'telegram-bot-phones.json');
 const CARTS_FILE = path.join(DATA_DIR, 'telegram-bot-carts.json');
 const SESSIONS_FILE = path.join(DATA_DIR, 'telegram-bot-sessions.json');
 const OFFSET_FILE = path.join(DATA_DIR, 'telegram-bot-offset.json');
-const PRODUCT_IMAGES_DIR = path.resolve(process.cwd(), 'src/assets/images');
+const PUBLIC_DIR = path.resolve(process.cwd(), 'public');
+const DIST_DIR = path.resolve(process.cwd(), 'dist');
+const PRODUCT_IMAGES_DIR = path.join(PUBLIC_DIR, 'img', 'products');
 
 const PRESET_CHECKOUT_CITIES: Array<{ province: string; city: string }> = [
   { province: 'تهران', city: 'تهران' },
@@ -178,21 +180,21 @@ function makeShortProductRef(productId: string): string {
 }
 
 const DEFAULT_PRODUCT_IMAGE_BY_ID: Record<string, string> = {
-  'prod-vermicompost-grade-a': 'vermicompost_grade_a_1794572561601.jpg',
-  'prod-traditional-compost': 'traditional_compost_1794572562702.jpg',
-  'prod-worm-tea-liquid': 'worm_tea_liquid_1794572563137.jpg',
-  'prod-zeolite-sugar-mesh': 'zeolite_sugar_mesh_1794572563027.jpg',
-  'prod-coffee-substrate': 'coffee_substrate_1794572564729.jpg',
-  'prod-live-earthworms': 'live_earthworms_1794572563487.jpg',
+  'prod-vermicompost-grade-a': 'img/products/vermicompost-grade-a.webp',
+  'prod-traditional-compost': 'img/products/thermo-compost.webp',
+  'prod-worm-tea-liquid': 'img/products/vermi-tea-liquid.webp',
+  'prod-zeolite-sugar-mesh': 'img/products/agricultural-zeolite.webp',
+  'prod-coffee-substrate': 'img/products/coffee-zeolite-substrate.webp',
+  'prod-live-earthworms': 'img/products/live-worm-starter.webp',
 };
 
 const DEFAULT_PRODUCT_IMAGE_BY_CATEGORY: Record<string, string> = {
-  vermicompost: 'vermicompost_grade_a_1794572561601.jpg',
-  compost: 'traditional_compost_1794572562702.jpg',
-  liquid: 'worm_tea_liquid_1794572563137.jpg',
-  mineral: 'zeolite_sugar_mesh_1794572563027.jpg',
-  substrate: 'coffee_substrate_1794572564729.jpg',
-  starter: 'live_earthworms_1794572563487.jpg',
+  vermicompost: 'img/products/vermicompost-grade-a.webp',
+  compost: 'img/products/thermo-compost.webp',
+  liquid: 'img/products/vermi-tea-liquid.webp',
+  mineral: 'img/products/agricultural-zeolite.webp',
+  substrate: 'img/products/coffee-zeolite-substrate.webp',
+  starter: 'img/products/live-worm-starter.webp',
 };
 
 interface BotCartEntry {
@@ -268,6 +270,134 @@ function escapeHtml(text: unknown): string {
 function formatToman(amount: number): string {
   const n = Math.round(Number(amount) || 0);
   return `${n.toLocaleString('fa-IR')} تومان`;
+}
+
+function getTelegramHtmlVisibleLength(html: string): number {
+  return String(html || '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&(?:lt|gt|amp|quot);/g, ' ')
+    .length;
+}
+
+function truncateTelegramHtmlSafely(html: string, maxVisibleChars = 940): string {
+  const clean = String(html || '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ');
+  if (getTelegramHtmlVisibleLength(clean) <= maxVisibleChars) {
+    return clean;
+  }
+
+  const tokens = clean.match(/<\/?[a-zA-Z][a-zA-Z0-9-]*(?:\s+[^>]*)?>|&[a-zA-Z0-9#]+;|[\s\S]/g) || [];
+  const openTags: string[] = [];
+  let visibleCount = 0;
+  let out = '';
+  let truncated = false;
+  const targetLimit = Math.max(40, maxVisibleChars - 1);
+
+  for (const tok of tokens) {
+    if (tok.startsWith('<') && tok.endsWith('>')) {
+      const closeMatch = /^<\/([a-zA-Z][a-zA-Z0-9-]*)\s*>$/.exec(tok);
+      const openMatch = /^<([a-zA-Z][a-zA-Z0-9-]*)(?:\s+[^>]*)?>$/.exec(tok);
+      if (closeMatch) {
+        const tag = closeMatch[1].toLowerCase();
+        const idx = openTags.lastIndexOf(tag);
+        if (idx >= 0) {
+          openTags.splice(idx, 1);
+          out += tok;
+        }
+      } else if (openMatch && !tok.endsWith('/>')) {
+        openTags.push(openMatch[1].toLowerCase());
+        out += tok;
+      }
+      continue;
+    }
+
+    const tokVisibleLen = 1;
+    if (visibleCount + tokVisibleLen > targetLimit) {
+      truncated = true;
+      break;
+    }
+    out += tok;
+    visibleCount += tokVisibleLen;
+  }
+
+  if (truncated) {
+    out = out.replace(/[\s،:]+$/, '') + '…';
+  }
+  for (let i = openTags.length - 1; i >= 0; i--) {
+    out += `</${openTags[i]}>`;
+  }
+  return out;
+}
+
+const convertedTelegramPhotoCache = new Map<string, { buffer: Buffer; mimeType: string; filename: string }>();
+
+async function ensureTelegramCompatiblePhotoBuffer(
+  buffer: Buffer,
+  mimeType: string,
+  filename: string
+): Promise<{ buffer: Buffer; mimeType: string; filename: string }> {
+  const mimeLower = String(mimeType || '').toLowerCase();
+  const extLower = path.extname(filename || '').toLowerCase();
+  if ((mimeLower === 'image/jpeg' || mimeLower === 'image/jpg' || mimeLower === 'image/png') && ['.jpg', '.jpeg', '.png'].includes(extLower)) {
+    return { buffer, mimeType: mimeLower === 'image/jpg' ? 'image/jpeg' : mimeLower, filename };
+  }
+
+  const sha = crypto.createHash('sha256').update(buffer).digest('hex');
+  const cached = convertedTelegramPhotoCache.get(sha);
+  if (cached) {
+    return cached;
+  }
+
+  const tmpId = `tg_img_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  const inExt = extLower || (mimeLower.includes('webp') ? '.webp' : mimeLower.includes('png') ? '.png' : '.img');
+  const tmpIn = path.join(os.tmpdir(), `${tmpId}${inExt}`);
+  const tmpOut = path.join(os.tmpdir(), `${tmpId}.jpg`);
+
+  try {
+    fs.writeFileSync(tmpIn, buffer);
+    const convertBin = fs.existsSync('/usr/bin/convert') ? '/usr/bin/convert' : 'convert';
+    try {
+      await execFileAsync(
+        convertBin,
+        [tmpIn, '-background', 'white', '-alpha', 'remove', '-alpha', 'off', '-quality', '90', tmpOut],
+        { timeout: 12000 }
+      );
+    } catch {
+      const ffmpegBin = fs.existsSync('/usr/bin/ffmpeg') ? '/usr/bin/ffmpeg' : 'ffmpeg';
+      await execFileAsync(ffmpegBin, ['-y', '-i', tmpIn, '-q:v', '3', tmpOut], { timeout: 12000 });
+    }
+    if (fs.existsSync(tmpOut)) {
+      const outBuf = fs.readFileSync(tmpOut);
+      if (outBuf.length > 0) {
+        const baseName = path.basename(filename || 'product', extLower || undefined) || 'product';
+        const result = {
+          buffer: outBuf,
+          mimeType: 'image/jpeg',
+          filename: `${baseName}.jpg`,
+        };
+        if (convertedTelegramPhotoCache.size >= 40) {
+          const oldestKey = convertedTelegramPhotoCache.keys().next().value;
+          if (oldestKey) convertedTelegramPhotoCache.delete(oldestKey);
+        }
+        convertedTelegramPhotoCache.set(sha, result);
+        return result;
+      }
+    }
+  } catch {
+    // keep original buffer if conversion tool is unavailable
+  } finally {
+    try {
+      if (fs.existsSync(tmpIn)) fs.unlinkSync(tmpIn);
+    } catch {
+      // ignore
+    }
+    try {
+      if (fs.existsSync(tmpOut)) fs.unlinkSync(tmpOut);
+    } catch {
+      // ignore
+    }
+  }
+
+  return { buffer, mimeType: mimeType || 'image/jpeg', filename: filename || 'product.jpg' };
 }
 
 function fitButtonText(text: unknown, maxChars = 54): string {
@@ -2087,11 +2217,10 @@ class TelegramStoreBotService {
     const token = (this.config.botToken || '').trim();
     if (!token) return { ok: false, description: 'توکن ربات تنظیم نشده است.' };
 
-    const safeCaption = params.caption
-      ? Array.from(params.caption.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' '))
-          .slice(0, 950)
-          .join('')
+    const rawCaption = params.caption
+      ? params.caption.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, ' ')
       : '';
+    const safeCaption = rawCaption ? truncateTelegramHtmlSafely(rawCaption, 950) : '';
 
     const maxRetries = 2;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -2151,27 +2280,33 @@ class TelegramStoreBotService {
     return { ok: false, description: 'خطا در ارسال فایل به تلگرام' };
   }
 
-  private async resolveProductPhotoForBot(p: StoreProduct): Promise<
+  private async resolveImageSourceToBotMedia(
+    rawSrc: string,
+    p: StoreProduct
+  ): Promise<
     | { kind: 'url'; url: string }
     | { kind: 'buffer'; buffer: Buffer; mimeType: string; filename: string }
     | null
   > {
-    const imgUrl = String(p.imageUrl || '').trim();
+    const imgUrl = String(rawSrc || '').trim();
+    if (!imgUrl) return null;
 
-    // 1. Stored media file in Telegram Cloud DB (/api/telegram/db/media/<fileId>)
-    if (imgUrl.startsWith('/api/telegram/db/media/') && this.deps.getMediaBufferByFileId) {
-      const fileId = decodeURIComponent(imgUrl.slice('/api/telegram/db/media/'.length)).trim();
+    // 1. Stored media file in Telegram Cloud DB (/api/telegram/db/media/<fileId> or full URL)
+    const tgMediaMatch = /(?:^|\/)api\/telegram\/db\/media\/([^?#]+)/i.exec(imgUrl);
+    if (tgMediaMatch && tgMediaMatch[1] && this.deps.getMediaBufferByFileId) {
+      const fileId = decodeURIComponent(tgMediaMatch[1]).trim();
       if (fileId) {
         const fetched = await this.deps.getMediaBufferByFileId(fileId).catch(() => null);
         if (fetched && fetched.buffer.length > 0) {
-          return {
-            kind: 'buffer',
-            buffer: fetched.buffer,
-            mimeType: fetched.mimeType || 'image/jpeg',
-            filename: fetched.filename || `${p.id}.jpg`,
-          };
+          const converted = await ensureTelegramCompatiblePhotoBuffer(
+            fetched.buffer,
+            fetched.mimeType || 'image/jpeg',
+            fetched.filename || `${p.id}.jpg`
+          );
+          return { kind: 'buffer', ...converted };
         }
       }
+      return null;
     }
 
     // 2. Embedded Data URL image uploaded from Admin Panel
@@ -2181,32 +2316,108 @@ class TelegramStoreBotService {
       const buffer = Buffer.from(dataMatch[2].replace(/\s+/g, ''), 'base64');
       if (buffer.length > 0) {
         const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
-        return { kind: 'buffer', buffer, mimeType, filename: `${p.id}.${ext}` };
+        const converted = await ensureTelegramCompatiblePhotoBuffer(buffer, mimeType, `${p.id}.${ext}`);
+        return { kind: 'buffer', ...converted };
       }
+      return null;
     }
 
-    // 3. External HTTPS URL
+    // 3. External HTTPS URL (other than dead/self /api/telegram/db/media)
     if (/^https:\/\//i.test(imgUrl)) {
       return { kind: 'url', url: imgUrl };
     }
 
-    // 4. Local bundled high-res default product photograph on disk
-    const fallbackFile =
-      DEFAULT_PRODUCT_IMAGE_BY_ID[p.id] ||
-      DEFAULT_PRODUCT_IMAGE_BY_CATEGORY[p.category] ||
-      'vermicompost_grade_a_1794572561601.jpg';
-    try {
-      const fullPath = path.join(PRODUCT_IMAGES_DIR, fallbackFile);
-      if (fs.existsSync(fullPath)) {
-        const buffer = fs.readFileSync(fullPath);
-        if (buffer.length > 0) {
-          return { kind: 'buffer', buffer, mimeType: 'image/jpeg', filename: fallbackFile };
+    // 4. Local asset relative path (e.g. img/products/vermicompost-grade-a.webp or pwa-512x512.png)
+    const relClean = imgUrl.replace(/^\/+/, '').split('?')[0].split('#')[0];
+    if (relClean && !relClean.includes('..')) {
+      for (const rootDir of [PUBLIC_DIR, DIST_DIR]) {
+        const candidatePath = path.resolve(rootDir, relClean);
+        if (!candidatePath.startsWith(rootDir + path.sep)) continue;
+        try {
+          if (fs.existsSync(candidatePath) && fs.statSync(candidatePath).isFile()) {
+            const buffer = fs.readFileSync(candidatePath);
+            if (buffer.length > 0) {
+              const ext = path.extname(candidatePath).toLowerCase();
+              const mimeType =
+                ext === '.png'
+                  ? 'image/png'
+                  : ext === '.webp'
+                  ? 'image/webp'
+                  : ext === '.jpg' || ext === '.jpeg'
+                  ? 'image/jpeg'
+                  : 'image/webp';
+              const converted = await ensureTelegramCompatiblePhotoBuffer(
+                buffer,
+                mimeType,
+                path.basename(candidatePath)
+              );
+              return { kind: 'buffer', ...converted };
+            }
+          }
+        } catch {
+          // try next dir
         }
       }
-    } catch {
-      // ignore local image read errors
     }
+
     return null;
+  }
+
+  private async resolveProductPhotoCandidatesForBot(p: StoreProduct): Promise<
+    Array<
+      | { kind: 'url'; url: string }
+      | { kind: 'buffer'; buffer: Buffer; mimeType: string; filename: string }
+    >
+  > {
+    const baseProduct = getStoreProducts().find((bp) => bp.id === p.id);
+    const candidateSources: string[] = [];
+    const seen = new Set<string>();
+    const pushCandidate = (src?: string | null) => {
+      const clean = String(src || '').trim();
+      if (!clean || seen.has(clean)) return;
+      seen.add(clean);
+      candidateSources.push(clean);
+    };
+
+    pushCandidate(p.imageUrl);
+    if (Array.isArray(p.galleryImages)) {
+      for (const g of p.galleryImages) {
+        if (g?.src) pushCandidate(g.src);
+      }
+    }
+    if (baseProduct?.imageUrl) {
+      pushCandidate(baseProduct.imageUrl);
+    }
+    if (p.slug) {
+      pushCandidate(`img/products/${p.slug}.webp`);
+    }
+    pushCandidate(DEFAULT_PRODUCT_IMAGE_BY_ID[p.id]);
+    pushCandidate(DEFAULT_PRODUCT_IMAGE_BY_CATEGORY[p.category]);
+    pushCandidate('img/products/vermicompost-grade-a.webp');
+    pushCandidate('pwa-512x512.png');
+
+    const resolvedList: Array<
+      | { kind: 'url'; url: string }
+      | { kind: 'buffer'; buffer: Buffer; mimeType: string; filename: string }
+    > = [];
+    for (const src of candidateSources) {
+      const media = await this.resolveImageSourceToBotMedia(src, p).catch(() => null);
+      if (media) {
+        resolvedList.push(media);
+        // Stop once we have a local/verified buffer fallback (external URLs stay before buffer in case we also want a buffer backup)
+        if (media.kind === 'buffer') break;
+      }
+    }
+    return resolvedList;
+  }
+
+  private async resolveProductPhotoForBot(p: StoreProduct): Promise<
+    | { kind: 'url'; url: string }
+    | { kind: 'buffer'; buffer: Buffer; mimeType: string; filename: string }
+    | null
+  > {
+    const candidates = await this.resolveProductPhotoCandidatesForBot(p);
+    return candidates[0] || null;
   }
 
   private async safeDeleteMessage(chatId: number, messageId?: number): Promise<boolean> {
@@ -2741,6 +2952,17 @@ class TelegramStoreBotService {
       session.checkoutStep = null;
       session.customQtyProductId = undefined;
       this.saveChatSessions();
+      const startArg = text.replace(/^\/start\s*/i, '').trim();
+      if (startArg) {
+        const prodRef = startArg.replace(/^(?:prod_|prod:|p_|p:|product_)/i, '').trim();
+        const targetProd =
+          this.resolveProductFromRef(prodRef) ||
+          mergeCatalogProducts(this.snapshot).find((p) => p.slug === prodRef || p.id === startArg);
+        if (targetProd) {
+          await this.showProductDetail(chatId, undefined, targetProd.id);
+          return;
+        }
+      }
       await this.sendWelcome(chatId, firstName);
       return;
     }
@@ -3762,7 +3984,7 @@ class TelegramStoreBotService {
 
   private async showProductDetail(chatId: number, messageId: number | undefined, prodId: string): Promise<void> {
     const products = mergeCatalogProducts(this.snapshot);
-    const p = products.find((item) => item.id === prodId || makeShortProductRef(item.id) === prodId);
+    const p = products.find((item) => item.id === prodId || makeShortProductRef(item.id) === prodId || item.slug === prodId);
     if (!p) {
       await this.showCatalogMenu(chatId, messageId);
       return;
@@ -3814,21 +4036,55 @@ class TelegramStoreBotService {
         `${tierRowsText}${pkgOrderNote}`;
     }
 
-    const specLines = (p.specs || []).slice(0, 4).map((sp) => `▫️ ${escapeHtml(sp.label)}: <b>${escapeHtml(sp.value)}</b>`);
-    const descPreview = String(p.description || p.tagline || '').slice(0, 220);
+    const allSpecs = Array.isArray(p.specs) ? p.specs.filter((sp) => sp && (sp.label || sp.value)) : [];
+    const specLines = allSpecs.map((sp) => `▫️ ${escapeHtml(sp.label)}: <b>${escapeHtml(sp.value)}</b>`);
+    const highlightLines = Array.isArray(p.highlights)
+      ? p.highlights.filter(Boolean).slice(0, 4).map((h) => `✨ ${escapeHtml(h)}`)
+      : [];
+    const coaLine =
+      p.showLabCertificate && p.coaStandard
+        ? `🧪 <b>گواهی و استاندارد:</b> ${escapeHtml(p.coaStandard)}${p.coaBatchCode ? ` (کد بچ: <code>${escapeHtml(p.coaBatchCode)}</code>)` : ''}`
+        : '';
+
+    const descText = String(p.description || p.tagline || '').trim();
+    const taglineText = String(p.tagline || '').trim();
     const packagingBlock =
       pkgLines.length > 0
         ? `💰 <b>بسته‌بندی‌ها و نرخ مستقیم کارگاه:</b>\n${pkgLines.join('\n')}`
         : tieredPricingBlock
         ? `💰 <b>نرخ مستقیم کارگاه (فروش وزنی/پلکانی بدون بسته ثابت):</b>`
         : `💰 <b>نرخ مستقیم کارگاه:</b>\nتماس با پشتیبانی`;
-    const fullText =
+
+    const headerBlock =
       `📦 <b>${escapeHtml(p.name)}</b>\n` +
-      `🏷 ${escapeHtml(p.categoryLabel)} · ${p.inStock ? '✅ موجود در انبار' : '⏳ ناموجود'} · 🚚 ${escapeHtml(p.deliveryTimeDays)}\n\n` +
-      `📝 ${escapeHtml(descPreview)}\n\n` +
-      (specLines.length > 0 ? `🔬 <b>مشخصات فنی:</b>\n${specLines.join('\n')}\n\n` : '') +
+      `🏷 ${escapeHtml(p.categoryLabel)} · ${p.inStock ? '✅ موجود در انبار' : '⏳ ناموجود'} · 🚚 ${escapeHtml(p.deliveryTimeDays || '۱ تا ۳ روز کاری')}` +
+      (coaLine ? `\n${coaLine}` : '');
+
+    const fullTextRaw =
+      `${headerBlock}\n\n` +
+      (descText ? `📝 ${escapeHtml(descText)}\n\n` : '') +
+      (specLines.length > 0 ? `🔬 <b>مشخصات فنی و آنالیز محصول:</b>\n${specLines.join('\n')}\n\n` : '') +
+      (highlightLines.length > 0 ? `🌟 <b>ویژگی‌های شاخص:</b>\n${highlightLines.join('\n')}\n\n` : '') +
       packagingBlock +
       tieredPricingBlock;
+
+    const fullText = truncateTelegramHtmlSafely(fullTextRaw, 3850);
+
+    const minPkg = [...pkgs].filter((o) => !o.isOutOfStock).sort((a, b) => a.priceToman - b.priceToman)[0];
+    const quickPriceSummary = minPkg
+      ? `💰 <b>شروع قیمت:</b> از ${formatToman(minPkg.priceToman)} (${escapeHtml(minPkg.weightOrVolume)})`
+      : unitCfg && unitCfg.enabled
+      ? `💰 <b>نرخ پایه:</b> ${formatToman(unitCfg.baseUnitRateToman + (unitCfg.packagingFeePerUnitToman || 0))} / ${escapeHtml(unitCfg.unitLabel)}`
+      : '';
+
+    const compactPhotoCaption = truncateTelegramHtmlSafely(
+      `${headerBlock}\n` +
+        (taglineText ? `📝 ${escapeHtml(taglineText)}\n` : '') +
+        (specLines.length > 0 ? `\n🔬 <b>مشخصات فنی محصول:</b>\n${specLines.join('\n')}\n` : '') +
+        (quickPriceSummary ? `\n${quickPriceSummary}\n` : '') +
+        `\n👇 <i>توضیحات کامل، لیست بسته‌بندی‌ها و دکمه‌های خرید در پیام بعدی نمایش داده شد:</i>`,
+      940
+    );
 
     const rows: any[][] = [];
     // Clicking Product Voice Intro plays native audio directly inside Telegram without opening the Mini-App
@@ -3899,32 +4155,43 @@ class TelegramStoreBotService {
     rows.push([{ text: '🏠 منوی اصلی', callback_data: 'cb:home' }]);
 
     const markup = { inline_keyboard: rows };
-    const photoMedia = await this.resolveProductPhotoForBot(p);
+    const photoCandidates = await this.resolveProductPhotoCandidatesForBot(p);
+    const fitsInSinglePhotoCaption = getTelegramHtmlVisibleLength(fullText) <= 940;
+    const captionToUse = fitsInSinglePhotoCaption ? truncateTelegramHtmlSafely(fullText, 940) : compactPhotoCaption;
 
-    if (photoMedia) {
+    if (photoCandidates.length > 0) {
       await this.clearMessageInlineButtons(chatId, messageId);
-      const caption = fullText.slice(0, 990);
-      if (photoMedia.kind === 'buffer') {
-        const upRes = await this.tgUploadMultipart({
-          method: 'sendPhoto',
-          fieldName: 'photo',
-          chatId,
-          buffer: photoMedia.buffer,
-          mimeType: photoMedia.mimeType,
-          filename: photoMedia.filename,
-          caption,
-          replyMarkup: markup,
-        });
-        if (upRes.ok) return;
-      } else {
-        const photoRes = await this.tgCall('sendPhoto', {
-          chat_id: chatId,
-          photo: photoMedia.url,
-          caption,
-          parse_mode: 'HTML',
-          reply_markup: markup,
-        });
-        if (photoRes.ok) return;
+      for (const photoMedia of photoCandidates) {
+        let photoSent = false;
+        if (photoMedia.kind === 'buffer') {
+          const upRes = await this.tgUploadMultipart({
+            method: 'sendPhoto',
+            fieldName: 'photo',
+            chatId,
+            buffer: photoMedia.buffer,
+            mimeType: photoMedia.mimeType,
+            filename: photoMedia.filename,
+            caption: captionToUse,
+            ...(fitsInSinglePhotoCaption ? { replyMarkup: markup } : {}),
+          });
+          photoSent = upRes.ok;
+        } else {
+          const photoRes = await this.tgCall('sendPhoto', {
+            chat_id: chatId,
+            photo: photoMedia.url,
+            caption: captionToUse,
+            parse_mode: 'HTML',
+            ...(fitsInSinglePhotoCaption ? { reply_markup: markup } : {}),
+          });
+          photoSent = Boolean(photoRes.ok);
+        }
+
+        if (photoSent) {
+          if (!fitsInSinglePhotoCaption) {
+            await this.sendMessage(chatId, fullText, markup);
+          }
+          return;
+        }
       }
     }
 

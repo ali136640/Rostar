@@ -34,6 +34,7 @@ import {
   ShoppingBag,
   HelpCircle,
   MessageSquarePlus,
+  GitCompare,
 } from 'lucide-react';
 import {
   stopGlobalAudio,
@@ -41,6 +42,8 @@ import {
   useGlobalAudioState,
 } from '../utils/globalAudioManager';
 import { UnifiedAudioTimeline } from './UnifiedAudioTimeline';
+import { CatalogComparisonSection } from './CatalogComparisonSection';
+import { FertilizerEfficiencyChart } from './FertilizerEfficiencyChart';
 import { StoreProduct, PackageOption, CartItem, CustomerOrder, UserAccount, OrderStatus, WorkshopStoreSettings, CustomerReviewItem, CustomerQuestionItem } from '../types/storefront';
 import { getStoreProducts } from '../data/storefrontProducts';
 import { getProductImageSrc, getProductImageAlt, resolveFallbackProductImagePath } from '../data/productDefaultImages';
@@ -802,6 +805,20 @@ export function CustomerMobileApp({
   const [drawerCustomQty, setDrawerCustomQty] = useState<number>(100);
   const [dismissedCatalogUpgrade, setDismissedCatalogUpgrade] = useState<Record<string, string>>({});
   const [dismissedCartUpgrade, setDismissedCartUpgrade] = useState<Record<string, number>>({});
+  const [compareProductIds, setCompareProductIds] = useState<string[]>([]);
+  const compareSectionRef = useRef<HTMLElement | null>(null);
+
+  const toggleCompareProduct = (productId: string) => {
+    setCompareProductIds((prev) => {
+      if (prev.includes(productId)) {
+        return prev.filter((id) => id !== productId);
+      }
+      if (prev.length >= 4) {
+        return [...prev.slice(1), productId];
+      }
+      return [...prev, productId];
+    });
+  };
 
   // Product & Golden Tips Persian Male Intro Audio Player State (synchronized globally)
   const globalAudio = useGlobalAudioState();
@@ -3181,6 +3198,26 @@ export function CustomerMobileApp({
                     <option value="price_asc">ارزان‌ترین بسته‌بندی</option>
                     <option value="price_desc">گران‌ترین / عمده</option>
                   </select>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      compareSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                    className={`min-h-[34px] px-2.5 py-1 rounded-xl border font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
+                      compareProductIds.length > 0
+                        ? 'bg-emerald-800 border-emerald-800 text-white'
+                        : 'bg-stone-50 dark:bg-stone-800/70 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-emerald-500'
+                    }`}
+                  >
+                    <GitCompare className="w-3.5 h-3.5" />
+                    <span>
+                      مقایسه مشخصات و قیمت
+                      {compareProductIds.length > 0
+                        ? ` (${compareProductIds.length.toLocaleString('fa-IR')})`
+                        : ''}
+                    </span>
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-2 text-stone-500 dark:text-stone-400 font-mono tabular-nums">
@@ -3547,16 +3584,28 @@ export function CustomerMobileApp({
                             </div>
                           )}
 
-                          <div className="flex items-center gap-1.5 pt-0.5">
+                          <div className="flex items-center gap-1.5 pt-0.5 flex-wrap">
                             {!showFixedPackages && (
                               <button
                                 type="button"
                                 onClick={() => openProductDrawer(prod, false)}
-                                className="min-h-[40px] px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 text-[10.5px] font-bold"
+                                className="min-h-[40px] px-3 py-2 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 text-[10.5px] font-bold whitespace-nowrap"
                               >
                                 مشخصات
                               </button>
                             )}
+                            <button
+                              type="button"
+                              onClick={() => toggleCompareProduct(prod.id)}
+                              className={`min-h-[40px] px-2.5 py-2 rounded-xl border text-[10.5px] font-bold flex items-center gap-1 whitespace-nowrap transition-colors ${
+                                compareProductIds.includes(prod.id)
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-800 dark:text-emerald-300'
+                                  : 'border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:border-emerald-500'
+                              }`}
+                            >
+                              <GitCompare className="w-3.5 h-3.5" />
+                              <span>{compareProductIds.includes(prod.id) ? 'در مقایسه' : 'مقایسه'}</span>
+                            </button>
                             <button
                               type="button"
                               disabled={!prod.inStock}
@@ -3657,15 +3706,29 @@ export function CustomerMobileApp({
                     </div>
 
                     {!showFixedPackages && !showCustomUnitBox && (
-                      <div className="m-4 mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="m-4 mt-3 pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between gap-2 text-[11px] flex-wrap">
                         <span className="text-stone-500">نرخ بسته‌بندی ثبت نشده (استعلام یا جزئیات)</span>
-                        <button
-                          type="button"
-                          onClick={() => openProductDrawer(prod, false)}
-                          className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-800 text-white font-bold"
-                        >
-                          مشاهده مشخصات
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleCompareProduct(prod.id)}
+                            className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border font-bold flex items-center gap-1 whitespace-nowrap transition-colors ${
+                              compareProductIds.includes(prod.id)
+                                ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-800 dark:text-emerald-300'
+                                : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-emerald-500'
+                            }`}
+                          >
+                            <GitCompare className="w-3.5 h-3.5" />
+                            <span>{compareProductIds.includes(prod.id) ? 'در مقایسه' : 'مقایسه'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openProductDrawer(prod, false)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-emerald-800 text-white font-bold whitespace-nowrap"
+                          >
+                            مشاهده مشخصات
+                          </button>
+                        </div>
                       </div>
                     )}
 
@@ -3815,8 +3878,21 @@ export function CustomerMobileApp({
 
                               <button
                                 type="button"
+                                onClick={() => toggleCompareProduct(prod.id)}
+                                className={`min-h-[38px] px-2.5 py-2 rounded-xl border text-[10.5px] font-bold flex items-center gap-1 whitespace-nowrap transition-colors ${
+                                  compareProductIds.includes(prod.id)
+                                    ? 'bg-emerald-50 dark:bg-emerald-950/60 border-emerald-600 text-emerald-800 dark:text-emerald-300'
+                                    : 'border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:border-emerald-500'
+                                }`}
+                              >
+                                <GitCompare className="w-3.5 h-3.5" />
+                                <span>{compareProductIds.includes(prod.id) ? 'در مقایسه' : 'مقایسه'}</span>
+                              </button>
+
+                              <button
+                                type="button"
                                 onClick={() => openProductDrawer(prod, false)}
-                                className="min-h-[38px] px-2.5 py-2 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 text-[10.5px] font-semibold transition-colors"
+                                className="min-h-[38px] px-2.5 py-2 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 text-[10.5px] font-semibold whitespace-nowrap transition-colors"
                               >
                                 مشخصات
                               </button>
@@ -3857,6 +3933,22 @@ export function CustomerMobileApp({
                 );
               })}
             </div>
+
+            <CatalogComparisonSection
+              ref={compareSectionRef}
+              products={products}
+              filteredProducts={filteredProducts}
+              selectedIds={compareProductIds}
+              onToggleProduct={toggleCompareProduct}
+              onSelectPresetIds={(ids) => setCompareProductIds(ids.slice(0, 4))}
+              onClearSelection={() => setCompareProductIds([])}
+              onOpenProduct={(prod) => openProductDrawer(prod, false)}
+              onAddToCart={handleAddToCart}
+              getSelectedPackage={getSelectedPackage}
+              showStockCount={showStockCount}
+              storeName={activeStoreName}
+              isMobilePreview={isMobilePreview}
+            />
           </>
         )}
 
@@ -4968,6 +5060,19 @@ export function CustomerMobileApp({
                   </button>
                 </>
               )}
+            </div>
+
+            <div className={isMobilePreview ? '' : 'lg:col-span-12'}>
+              <FertilizerEfficiencyChart
+                plant={currentPlant}
+                soilCondition={calcSoilCondition}
+                strategy={calcStrategy}
+                growthStage={calcGrowthStage}
+                treeAgeYears={calcTreeAgeYears}
+                unitsCount={calcUnitsCount}
+                storeName={activeStoreName}
+                isMobilePreview={isMobilePreview}
+              />
             </div>
           </div>
         )}
