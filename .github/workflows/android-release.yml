@@ -103,8 +103,8 @@ jobs:
           apksigner sign --ks release.p12 --ks-key-alias rostar \
             --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
             --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" \
-            --out fertilierstore-latest.apk aligned.apk
-          apksigner verify --print-certs Rostar.apk
+            --out Rostar-latest.apk aligned.apk
+          apksigner verify --print-certs Rostar-latest.apk
 
       - name: Create release
         env:
@@ -113,7 +113,7 @@ jobs:
           set -e
           TAG="android-$(date -u +%Y%m%d-%H%M)"
           VER="${{ github.event.inputs.app_version }}"
-          gh release create "$TAG" Rostar.apk \
+          gh release create "$TAG" Rostar-latest.apk \
             --title "Android APK v${VER}" \
             --notes "نسخهٔ اندروید روستار (نام و لوگوی جدید). وب‌اپ زنده را داخل اپ باز می‌کند." \
             --latest
