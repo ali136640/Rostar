@@ -980,7 +980,7 @@ export function TelegramBotManagerPanel({
             dir="ltr"
             value={menuOpenUrlInput}
             onChange={(e) => setMenuOpenUrlInput(e.target.value)}
-            placeholder="https://example.com/fertilierstore — فقط برای دکمه Open منوی ربات تلگرام"
+            placeholder="https://example.com/rostar — فقط برای دکمه Open منوی ربات تلگرام"
             className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-300 dark:border-indigo-700 font-mono text-xs text-left leading-relaxed break-all resize-y"
           />
           <p className="text-[11px] text-indigo-900/80 dark:text-indigo-300/80 leading-relaxed">
@@ -1030,7 +1030,7 @@ export function TelegramBotManagerPanel({
             dir="ltr"
             value={webAppUrlInput}
             onChange={(e) => setWebAppUrlInput(e.target.value)}
-            placeholder="https://ali136640.github.io/fertilierstore — فقط برای دکمه‌های شیشه‌ای وب‌اپ درون پیام‌ها"
+            placeholder="https://ali136640.github.io/rostar — فقط برای دکمه‌های شیشه‌ای وب‌اپ درون پیام‌ها"
             className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-sky-300 dark:border-sky-700 font-mono text-xs text-left leading-relaxed break-all resize-y"
           />
           <p className="text-[11px] text-sky-900/80 dark:text-sky-300/80 leading-relaxed">
@@ -1233,7 +1233,7 @@ export function TelegramBotManagerPanel({
                       {workshopDisplayName}
                     </div>
                     <div className="text-[10px] text-sky-300/90 font-mono truncate" dir="ltr">
-                      @{status?.botUsername || 'fertilierstorebot'} · {status?.isRunning ? 'bot آنلاین' : 'bot پیش‌نمایش'}
+                      @{status?.botUsername || 'rostarbot'} · {status?.isRunning ? 'bot آنلاین' : 'bot پیش‌نمایش'}
                     </div>
                   </div>
                 </div>
@@ -1480,7 +1480,7 @@ export function TelegramBotManagerPanel({
                     dir="ltr"
                     value={menuOpenUrlInput}
                     onChange={(e) => setMenuOpenUrlInput(e.target.value)}
-                    placeholder="https://ali136640.github.io/fertilierstore"
+                    placeholder="https://ali136640.github.io/rostar"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-300 dark:border-indigo-700 font-mono text-xs text-left"
                   />
                 </div>
@@ -1661,7 +1661,7 @@ export function TelegramBotManagerPanel({
                         dir="ltr"
                         value={webAppUrlInput}
                         onChange={(e) => setWebAppUrlInput(e.target.value)}
-                        placeholder="https://ali136640.github.io/fertilierstore"
+                        placeholder="https://ali136640.github.io/rostar"
                         className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-sky-300 dark:border-sky-700 font-mono text-[11px] text-left"
                       />
                     </div>
@@ -2003,7 +2003,7 @@ export function TelegramBotManagerPanel({
                       dir="ltr"
                       value={shareBaseUrlInput}
                       onChange={(e) => setShareBaseUrlInput(e.target.value)}
-                      placeholder="https://ali136640.github.io/fertilierstore"
+                      placeholder="https://ali136640.github.io/rostar"
                       className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-emerald-300 dark:border-emerald-700 font-mono text-[11px] text-left"
                     />
                   </div>

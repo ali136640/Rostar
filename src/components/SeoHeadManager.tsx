@@ -156,8 +156,8 @@ export const SeoHeadManager: React.FC<SeoHeadManagerProps> = ({
       `${brandName} — تولید و عرضه تخصصی ورمیکمپوست، کمپوست حرارتی، ورمی‌تی و زئولیت کشاورزی.`,
     telephone: supportPhone,
     sameAs: [
-      'https://t.me/fertilierstorebot',
-      'https://www.instagram.com/fertilier.store',
+      'https://t.me/rostarbot',
+      'https://www.instagram.com/rostar.store',
     ],
     contactPoint: {
       '@type': 'ContactPoint',

@@ -116,10 +116,10 @@ export function InstagramContentStudio({
 
   // Social channel configuration state
   const [instagramUsername, setInstagramUsername] = useState<string>(
-    (settings.instagramUsername || 'fertilier.store').replace(/^@+/, '')
+    (settings.instagramUsername || 'rostar.store').replace(/^@+/, '')
   );
   const [instagramUrl, setInstagramUrl] = useState<string>(
-    settings.instagramUrl || 'https://www.instagram.com/fertilier.store/'
+    settings.instagramUrl || 'https://www.instagram.com/rostar.store/'
   );
   const [telegramChannelId, setTelegramChannelId] = useState<string>(
     settings.telegramChannelId || ''
@@ -551,7 +551,7 @@ export function InstagramContentStudio({
   const handleSaveSocialConnections = async () => {
     setIsSavingSocial(true);
     setSocialSavedMsg(null);
-    const cleanIg = instagramUsername.replace(/^@+/, '').trim() || 'fertilier.store';
+    const cleanIg = instagramUsername.replace(/^@+/, '').trim() || 'rostar.store';
     const cleanIgUrl =
       instagramUrl.trim() || `https://www.instagram.com/${cleanIg}/`;
     const patch: Partial<WorkshopStoreSettings> = {
@@ -765,9 +765,9 @@ export function InstagramContentStudio({
         postTitle: targetContent.postTitle,
         hook3Sec: targetContent.hook3Sec,
         carouselSlides: targetContent.carouselSlides,
-        instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'fertilier.store',
+        instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'rostar.store',
         workshopName: settings.storeName || settings.workshopName || 'روستار',
-        botUsername: settings.telegramBotUsername || 'fertilierstorebot',
+        botUsername: settings.telegramBotUsername || 'rostarbot',
         productPriceNote: priceNote,
         coverImageUrl: overrideCoverUrl !== undefined ? overrideCoverUrl : effectiveCoverImageUrl,
         maxSlides: 6,
@@ -971,9 +971,9 @@ export function InstagramContentStudio({
           topicDetails,
           format,
           tone,
-          instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'fertilier.store',
+          instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'rostar.store',
           workshopName: settings.storeName || settings.workshopName || 'روستار',
-          botUsername: settings.telegramBotUsername || 'fertilierstorebot',
+          botUsername: settings.telegramBotUsername || 'rostarbot',
           productPriceNote,
           preferredProvider: aiTextProvider,
           selectedEngine,
@@ -1152,9 +1152,9 @@ export function InstagramContentStudio({
         hook3Sec: generated.hook3Sec,
         reelVideoScript: generated.reelVideoScript,
         carouselSlides: generated.carouselSlides,
-        instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'fertilier.store',
+        instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'rostar.store',
         workshopName: settings.storeName || settings.workshopName || 'روستار',
-        botUsername: settings.telegramBotUsername || 'fertilierstorebot',
+        botUsername: settings.telegramBotUsername || 'rostarbot',
         coverImageUrl: effectiveCoverImageUrl || undefined,
         narrationAudioBase64,
         narrationMimeType,
@@ -1437,7 +1437,7 @@ export function InstagramContentStudio({
               <FieldHelpTooltip
                 title="آیدی پیج اینستاگرام"
                 text="نام کاربری پیج اینستاگرام مجموعه بدون علامت @ که روی اسلایدها و ویدیو ریلز چاپ می‌شود."
-                example="fertilier.store"
+                example="rostar.store"
               />
             </label>
             <input
@@ -1445,7 +1445,7 @@ export function InstagramContentStudio({
               dir="ltr"
               value={instagramUsername}
               onChange={(e) => setInstagramUsername(e.target.value)}
-              placeholder="fertilier.store"
+              placeholder="rostar.store"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 font-mono text-xs text-left"
             />
           </div>
@@ -1455,7 +1455,7 @@ export function InstagramContentStudio({
               <FieldHelpTooltip
                 title="نشانی کامل پیج"
                 text="لینک کامل پروفایل اینستاگرام که در دکمه‌های اشتراک‌گذاری و فوتر فروشگاه نمایش داده می‌شود."
-                example="https://www.instagram.com/fertilier.store/"
+                example="https://www.instagram.com/rostar.store/"
               />
             </label>
             <input
@@ -1463,7 +1463,7 @@ export function InstagramContentStudio({
               dir="ltr"
               value={instagramUrl}
               onChange={(e) => setInstagramUrl(e.target.value)}
-              placeholder="https://www.instagram.com/fertilier.store/"
+              placeholder="https://www.instagram.com/rostar.store/"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 font-mono text-xs text-left"
             />
           </div>
@@ -1475,7 +1475,7 @@ export function InstagramContentStudio({
                 text="کانال یا سوپرگروهی که پست‌ها و ویدیوهای تاییدشده به‌صورت خودکار به آن ارسال شوند."
                 steps={[
                   'ربات خودتان را در کانال به عنوان Admin اضافه کنید (با مجوز Post Messages).',
-                  'اگر کانال عمومی است، یوزرنیم را با @ وارد کنید (مثل @fertilier_channel).',
+                  'اگر کانال عمومی است، یوزرنیم را با @ وارد کنید (مثل @rostar_channel).',
                   'اگر کانال خصوصی است، یک پیام از آن را به ربات @userinfobot فوروارد کنید و عدد با پیشوند -100 را قرار دهید.',
                 ]}
               />
@@ -1485,7 +1485,7 @@ export function InstagramContentStudio({
               dir="ltr"
               value={telegramChannelId}
               onChange={(e) => setTelegramChannelId(e.target.value)}
-              placeholder="@fertilier_channel یا خالی (چت مدیر)"
+              placeholder="@rostar_channel یا خالی (چت مدیر)"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 font-mono text-xs text-left"
             />
           </div>
@@ -1495,7 +1495,7 @@ export function InstagramContentStudio({
               <FieldHelpTooltip
                 title="لینک عضویت کانال تلگرام"
                 text="آدرس https://t.me/... برای دکمه عضویت مشتریان در کانال تلگرام و لینک دعوت داخل کپشن."
-                example="https://t.me/fertilier_channel"
+                example="https://t.me/rostar_channel"
               />
             </label>
             <input
@@ -1503,7 +1503,7 @@ export function InstagramContentStudio({
               dir="ltr"
               value={telegramChannelUrl}
               onChange={(e) => setTelegramChannelUrl(e.target.value)}
-              placeholder="https://t.me/fertilier_channel"
+              placeholder="https://t.me/rostar_channel"
               className="w-full min-h-[40px] px-3 py-1.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 font-mono text-xs text-left"
             />
           </div>
@@ -2361,7 +2361,7 @@ export function InstagramContentStudio({
                         </div>
                         <div className="text-right">
                           <div className="text-xs font-extrabold text-stone-900 dark:text-stone-100 font-mono" dir="ltr">
-                            @{instagramUsername.replace(/^@+/, '') || 'fertilier.store'}
+                            @{instagramUsername.replace(/^@+/, '') || 'rostar.store'}
                           </div>
                           <div className="text-[10px] text-stone-500 truncate max-w-[180px]">
                             {settings.storeName || settings.workshopName || 'روستار'}
@@ -2447,7 +2447,7 @@ export function InstagramContentStudio({
                       </div>
                       <div className="text-[11px] leading-relaxed text-stone-800 dark:text-stone-200 line-clamp-4">
                         <span className="font-mono font-bold ml-1.5" dir="ltr">
-                          {instagramUsername.replace(/^@+/, '') || 'fertilier.store'}
+                          {instagramUsername.replace(/^@+/, '') || 'rostar.store'}
                         </span>
                         {generated.instagramCaption}
                       </div>
@@ -2721,7 +2721,7 @@ export function InstagramContentStudio({
                       {generated.telegramPostText.replace(/<\/?[^>]+(>|$)/g, '')}
                     </div>
                     <div className="text-[10px] text-sky-300 font-mono text-left" dir="ltr">
-                      {telegramChannelId.trim() || '@fertilierstorebot'}
+                      {telegramChannelId.trim() || '@rostarbot'}
                     </div>
                   </div>
                 </div>

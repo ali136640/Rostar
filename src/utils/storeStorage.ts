@@ -234,11 +234,11 @@ export const DEFAULT_STORE_SETTINGS: WorkshopStoreSettings = {
   telegramMenuOpenUrl: '',
   telegramWebAppUrl: '',
   telegramShareBaseUrl: '',
-  telegramBotUsername: 'fertilierstorebot',
+  telegramBotUsername: 'rostarbot',
   telegramChannelId: '',
   telegramChannelUrl: '',
-  instagramUsername: 'fertilier.store',
-  instagramUrl: 'https://www.instagram.com/fertilier.store/',
+  instagramUsername: 'rostar.store',
+  instagramUrl: 'https://www.instagram.com/rostar.store/',
   androidAppDownloadUrl: 'https://958qdeqf.qwenwork.page/',
   androidAppButtonLabel: 'دانلود اپلیکیشن اندروید',
   seoTitleTemplate: '',
@@ -677,7 +677,7 @@ async function hydrateFromPublicGithubLiveDb(
   const currentSettings = loadStoreSettings();
   const locRepo = resolveGithubOwnerRepoFromLocation();
   const owner = currentSettings.githubOwner || locRepo?.owner || 'ali136640';
-  const repo = currentSettings.githubRepo || locRepo?.repo || 'fertilierstore';
+  const repo = currentSettings.githubRepo || locRepo?.repo || 'rostar';
 
   const candidates = [
     `./live-db.json?_t=${Date.now()}`,
@@ -1553,7 +1553,10 @@ export function sanitizeStoreSettings(input: WorkshopStoreSettings): WorkshopSto
     invoiceFooterNote: cleanLegacyTermsInText(input.invoiceFooterNote),
     githubPagesEnabled: Boolean(input.githubPagesEnabled),
     githubOwner: String(input.githubOwner || '').trim().replace(/[^a-zA-Z0-9._-]/g, ''),
-    githubRepo: String(input.githubRepo || '').trim().replace(/[^a-zA-Z0-9._-]/g, ''),
+    githubRepo: (() => {
+      const cleaned = String(input.githubRepo || '').trim().replace(/[^a-zA-Z0-9._-]/g, '');
+      return cleaned.toLowerCase() === 'fertilierstore' ? 'rostar' : cleaned;
+    })(),
     githubBranch: String(input.githubBranch || 'main').trim().replace(/[^a-zA-Z0-9._/-]/g, '') || 'main',
     githubCustomDomain: String(input.githubCustomDomain || '')
       .trim()
@@ -1564,12 +1567,26 @@ export function sanitizeStoreSettings(input: WorkshopStoreSettings): WorkshopSto
     telegramMenuOpenUrl: normalizeBaseUrl(input.telegramMenuOpenUrl),
     telegramWebAppUrl: normalizeBaseUrl(input.telegramWebAppUrl),
     telegramShareBaseUrl: normalizeBaseUrl(input.telegramShareBaseUrl),
-    instagramUsername: String(input.instagramUsername || DEFAULT_STORE_SETTINGS.instagramUsername || 'fertilier.store')
-      .trim()
-      .replace(/^@+/, ''),
+    telegramBotUsername: (() => {
+      const cleaned = String(input.telegramBotUsername || DEFAULT_STORE_SETTINGS.telegramBotUsername || 'rostarbot')
+        .trim()
+        .replace(/^@+/, '');
+      return cleaned.toLowerCase() === 'fertilierstorebot' ? 'rostarbot' : cleaned;
+    })(),
+    instagramUsername: (() => {
+      const cleaned = String(input.instagramUsername || DEFAULT_STORE_SETTINGS.instagramUsername || 'rostar.store')
+        .trim()
+        .replace(/^@+/, '');
+      return cleaned.toLowerCase() === 'fertilier.store' ? 'rostar.store' : cleaned;
+    })(),
     workshopAddress: applyDynamicStoreBrand(rawWorkshopAddress, effectiveBrandName),
     workingHours: formatWorkingHoursFa(input.workingHours || DEFAULT_STORE_SETTINGS.workingHours),
-    instagramUrl: normalizeBaseUrl(input.instagramUrl) || DEFAULT_STORE_SETTINGS.instagramUrl,
+    instagramUrl: (() => {
+      const normalizedIgUrl = normalizeBaseUrl(input.instagramUrl) || DEFAULT_STORE_SETTINGS.instagramUrl || '';
+      return /instagram\.com\/fertilier\.store\/?$/i.test(normalizedIgUrl)
+        ? 'https://www.instagram.com/rostar.store/'
+        : normalizedIgUrl;
+    })(),
     androidAppDownloadUrl:
       typeof input.androidAppDownloadUrl === 'string'
         ? input.androidAppDownloadUrl.trim() === ''

@@ -264,7 +264,7 @@ function resolveAllowedAdminOrigin(originHeader?: string): string | null {
     if (
       host === 'localhost' ||
       host === '127.0.0.1' ||
-      host === 'fertilierstore.ai.studio' ||
+      host === 'rostar.ai.studio' ||
       host.endsWith('.github.io') ||
       host.endsWith('.ai.studio') ||
       host.endsWith('.run.app')
@@ -847,7 +847,7 @@ async function callOpenRouterCompletion(params: {
     new Set([primaryModel, ...FREE_OPENROUTER_CASCADE_MODELS])
   ).slice(0, 4);
   const refererUrl =
-    String(process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://fertilier.store').trim();
+    String(process.env.PUBLIC_APP_URL || process.env.APP_URL || 'https://rostar.store').trim();
 
   const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
   if (params.systemInstruction) {
@@ -2083,9 +2083,9 @@ const SECRET_FIELD_DESCRIPTORS: Array<{
     label: 'نام مخزن گیت‌هاب (Repository Name)',
     description: 'نام مخزن کد برنامه در گیت‌هاب برای استقرار GitHub Pages و فایل داده زنده.',
     isSecret: false,
-    placeholder: 'fertilierstore',
+    placeholder: 'rostar',
     guideSteps: [
-      'از آدرس مخزن در GitHub (github.com/owner/repo)، بخش دوم یعنی نام مخزن (مثلاً fertilierstore) را وارد کنید.',
+      'به صفحه مخزن پروژه در GitHub بروید و آدرس مرورگر را ببینید (مثلاً github.com/owner/rostar).',
     ],
   },
   {
@@ -2159,7 +2159,7 @@ const SECRET_FIELD_DESCRIPTORS: Array<{
     label: 'توکن تایید وب‌هوک اینستاگرام (Webhook Verify Token)',
     description: 'رشته دلخواه و یکتا جهت تایید مالکیت آدرس Callback هنگام ثبت وب‌هوک در پنل Meta Developers.',
     isSecret: true,
-    placeholder: 'safari-ig-verify-2026',
+    placeholder: 'rostar-ig-verify-2026',
     guideSteps: [
       'یک عبارت امن و تصادفی انتخاب و اینجا ذخیره کنید (یا در بخش پاسخگوی هوشمند دکمه ساخت خودکار را بزنید).',
       'همین عبارت دقیق را در بخش Webhooks > Edit Subscription پنل Meta وارد کنید.',
@@ -2877,9 +2877,9 @@ app.post('/api/ai/instagram-content', requireAdminBearer, async (req: Request, r
       topicDetails,
       format = 'reels',
       tone = 'آموزشی و علمی-کاربردی',
-      instagramHandle = 'fertilier.store',
+      instagramHandle = 'rostar.store',
       workshopName = getLiveStoreName(),
-      botUsername = 'fertilierstorebot',
+      botUsername = 'rostarbot',
       productPriceNote = '',
       preferredProvider,
       selectedEngine,
@@ -2893,8 +2893,8 @@ app.post('/api/ai/instagram-content', requireAdminBearer, async (req: Request, r
       return;
     }
 
-    const cleanHandle = String(instagramHandle || 'fertilier.store').replace(/^@+/, '');
-    const cleanBot = String(botUsername || 'fertilierstorebot').replace(/^@+/, '');
+    const cleanHandle = String(instagramHandle || 'rostar.store').replace(/^@+/, '');
+    const cleanBot = String(botUsername || 'rostarbot').replace(/^@+/, '');
     const cleanWorkshop = String(workshopName || getLiveStoreName())
       .replace(/کارخانه/g, 'کارگاه')
       .replace(/رسمی/g, 'معتبر');
@@ -3159,8 +3159,8 @@ app.post('/api/ai/instagram-content', requireAdminBearer, async (req: Request, r
   } catch (err: any) {
     console.error('Unexpected error in /api/ai/instagram-content:', err);
     const cleanTopic = String(req.body?.topicTitle || 'تغذیه تخصصی گیاهان').trim();
-    const cleanHandle = String(req.body?.instagramHandle || 'fertilier.store').replace(/^@+/, '');
-    const cleanBot = String(req.body?.botUsername || 'fertilierstorebot').replace(/^@+/, '');
+    const cleanHandle = String(req.body?.instagramHandle || 'rostar.store').replace(/^@+/, '');
+    const cleanBot = String(req.body?.botUsername || 'rostarbot').replace(/^@+/, '');
     const fallbackBrand = getLiveStoreName();
     const fallbackBrandTag = `#${fallbackBrand.replace(/\s+/g, '_')}`;
     res.json({
@@ -3346,7 +3346,7 @@ app.post('/api/ai/social-image', requireAdminBearer, async (req: Request, res: R
     const seed = Math.floor(Math.random() * 999999);
     const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(cleanPrompt)}?width=${width}&height=${height}&nologo=true&seed=${seed}&model=flux`;
     const resp = await fetch(url, {
-      headers: { 'User-Agent': 'SafariBiotechStudio/1.0' },
+      headers: { 'User-Agent': 'RostarStudio/1.0' },
       signal: AbortSignal.timeout(22000),
     });
     if (!resp.ok) {
@@ -3727,6 +3727,7 @@ function sanitizeFsSegment(raw: string, fallback = 'general'): string {
 
 const ALLOWED_STUDIO_ROOTS = [
   path.resolve(process.cwd(), 'data'),
+  path.resolve(os.homedir(), 'RostarStudio'),
   path.resolve(os.homedir(), 'SafariBiotechStudio'),
 ];
 
@@ -3756,7 +3757,7 @@ function resolveStudioBaseDir(overrideDir?: string): string {
     ? path.resolve(targetRaw)
     : path.resolve(process.cwd(), targetRaw);
   if (!isPathInsideAllowedStudioRoots(resolved)) {
-    throw new Error('مسیر ذخیره‌سازی فقط در پوشه مجاز داده‌های استودیو (data/ یا SafariBiotechStudio) قابل تنظیم است.');
+    throw new Error('مسیر ذخیره‌سازی فقط در پوشه مجاز داده‌های استودیو (data/ یا RostarStudio) قابل تنظیم است.');
   }
   return resolved;
 }
@@ -4486,7 +4487,7 @@ async function generateSmartAgronomistBotReply(params: {
       return `سلام و درود خدمت ${who} 🌿 سپاسگزاریم از ثبت دیدگاه ارزشمند شما${params.productName ? ` درباره «${params.productName}»` : ''}. ${ratingNote} در صورت نیاز به برنامه کودی متناسب با خاک و آب منطقه‌تان، تیم فنی ${workshopName} با شماره ${supportPhone} پاسخگوی شما هستند.`;
     }
     if (/قیمت|چنده|هزینه|تومان/.test(msgLower)) {
-      return `سلام ${who} 🌱 قیمت به‌روز محصولات کارگاه زیست‌فناوری ${workshopName} (مستقیم از گلبهار خراسان رضوی بدون واسطه) هم‌اکنون در فروشگاه آنلاین و ربات @fertilierstorebot قابل مشاهده است. برای خرید عمده یا تناژ با ${supportPhone} تماس بگیرید.`;
+      return `سلام ${who} 🌱 قیمت به‌روز محصولات کارگاه زیست‌فناوری ${workshopName} (مستقیم از گلبهار خراسان رضوی بدون واسطه) هم‌اکنون در فروشگاه آنلاین و ربات @rostarbot قابل مشاهده است. برای خرید عمده یا تناژ با ${supportPhone} تماس بگیرید.`;
     }
     if (/ارسال|باربری|تحویل|مشهد|خراسان|تهران/.test(msgLower)) {
       return `سلام ${who} 🚚 ارسال مستقیم از کارگاه گلبهار (خراسان رضوی) با وانت اختصاصی برای مشهد و حومه و با باربری معتبر برای سراسر کشور انجام می‌شود. پشتیبانی: ${supportPhone}`;
@@ -4494,7 +4495,7 @@ async function generateSmartAgronomistBotReply(params: {
     if (/مصرف|نحوه|دوز|چقدر/.test(msgLower)) {
       return `سلام ${who} 🌾 میزان مصرف دقیق ورمیکمپوست و ورمی‌تی بر اساس نوع گیاه و سن درخت در «ماشین‌حساب هوشمند کود» سایت و اپلیکیشن مشخص می‌شود؛ همچنین می‌توانید نوع گیاه خود را همینجا بنویسید تا راهنماییتان کنیم.`;
     }
-    return `سلام و احترام ${who} 🌿 پیام شما در ${workshopName} دریافت شد. برای استعلام قیمت، محاسبه دقیق مصرف کود و ثبت سفارش مستقیم از کارگاه با تضمین آنالیز ISIRI 13724، با شماره ${supportPhone} یا ربات @fertilierstorebot در ارتباط باشید.`;
+    return `سلام و احترام ${who} 🌿 پیام شما در ${workshopName} دریافت شد. برای استعلام قیمت، محاسبه دقیق مصرف کود و ثبت سفارش مستقیم از کارگاه با تضمین آنالیز ISIRI 13724، با شماره ${supportPhone} یا ربات @rostarbot در ارتباط باشید.`;
   })();
 
   const useAi = smartCfg.aiEnhanced !== false && getConfiguredTextProviderOrder().length > 0;
@@ -4510,7 +4511,7 @@ async function generateSmartAgronomistBotReply(params: {
 
   try {
     const customTone = String(smartCfg.agronomistPersona || smartCfg.defaultTone || 'محترمانه، علمی، صمیمی و کاربردی').trim();
-    const aiPrompt = `به عنوان پاسخگوی ${workshopName} (کارگاه گلبهار خراسان رضوی، شماره ${supportPhone}، ربات @fertilierstorebot) یک پاسخ کوتاه (۲ تا ۳ جمله فارسی، شخصیت: ${customTone}) بنویس.
+    const aiPrompt = `به عنوان پاسخگوی ${workshopName} (کارگاه گلبهار خراسان رضوی، شماره ${supportPhone}، ربات @rostarbot) یک پاسخ کوتاه (۲ تا ۳ جمله فارسی، شخصیت: ${customTone}) بنویس.
 کانال: ${params.channel === 'review' ? 'نظر مشتری در فروشگاه' : params.channel === 'instagram_dm' ? 'دایرکت اینستاگرام' : 'کامنت اینستاگرام'}
 نام فرستنده: ${params.senderName || 'کاربر'}
 ${params.productName ? `محصول: ${params.productName}` : ''}

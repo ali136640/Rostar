@@ -1963,7 +1963,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                       <input
                         type="text"
                         dir="ltr"
-                        value={settingsDraft.telegramBotUsername || 'fertilierstorebot'}
+                        value={settingsDraft.telegramBotUsername || 'rostarbot'}
                         onChange={(e) =>
                           setSettingsDraft((p) => ({ ...p, telegramBotUsername: e.target.value }))
                         }
@@ -1975,7 +1975,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                       <input
                         type="text"
                         dir="ltr"
-                        value={settingsDraft.instagramUsername || 'fertilier.store'}
+                        value={settingsDraft.instagramUsername || 'rostar.store'}
                         onChange={(e) =>
                           setSettingsDraft((p) => ({ ...p, instagramUsername: e.target.value }))
                         }
@@ -1987,7 +1987,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                       <input
                         type="url"
                         dir="ltr"
-                        value={settingsDraft.instagramUrl || 'https://www.instagram.com/fertilier.store/'}
+                        value={settingsDraft.instagramUrl || 'https://www.instagram.com/rostar.store/'}
                         onChange={(e) => setSettingsDraft((p) => ({ ...p, instagramUrl: e.target.value }))}
                         className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 font-mono text-left"
                       />

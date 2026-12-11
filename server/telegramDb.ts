@@ -597,6 +597,19 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
     }
   }
 
+  if (typeof next.githubRepo === 'string' && next.githubRepo.trim().toLowerCase() === 'fertilierstore') {
+    next.githubRepo = 'rostar';
+  }
+  if (typeof next.telegramBotUsername === 'string' && next.telegramBotUsername.replace(/^@+/, '').trim().toLowerCase() === 'fertilierstorebot') {
+    next.telegramBotUsername = 'rostarbot';
+  }
+  if (typeof next.instagramUsername === 'string' && next.instagramUsername.replace(/^@+/, '').trim().toLowerCase() === 'fertilier.store') {
+    next.instagramUsername = 'rostar.store';
+  }
+  if (typeof next.instagramUrl === 'string' && /instagram\.com\/fertilier\.store\/?$/i.test(next.instagramUrl.trim())) {
+    next.instagramUrl = 'https://www.instagram.com/rostar.store/';
+  }
+
   const envAppUrl = String(process.env.PUBLIC_APP_URL || process.env.APP_URL || '')
     .trim()
     .replace(/\/+$/, '');
@@ -2777,7 +2790,7 @@ export class TelegramCloudDatabaseService {
     }
 
     const adminUser = String(this.snapshot.settings?.adminUsername || 'Vafaii');
-    const issuer = encodeURIComponent('SafariBiotech');
+    const issuer = encodeURIComponent('Rostar');
     const account = encodeURIComponent(adminUser);
     const otpauthUri = secret
       ? `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`

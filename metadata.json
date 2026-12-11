@@ -1,6 +1,6 @@
 {
-  "name": "Remix سامانه کارگاهی تولید ورمیکمپوست درجه ۱ صادراتی و گلخانه‌ای",
-  "description": "سامانه جامع فروشگاه تولیدی و زیست فناوری مهندس صفری",
+  "name": "Rostar - روستار | سامانه فروشگاه و تولید ورمیکمپوست",
+  "description": "فروشگاه آنلاین و سامانه جامع کارگاه زیست‌فناوری روستار (Rostar)",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

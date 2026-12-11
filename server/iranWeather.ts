@@ -465,7 +465,7 @@ async function resolveIranLocation(
     )}&countrycodes=ir&format=json&limit=3&accept-language=fa`;
     const osmResp = await fetch(osmUrl, {
       headers: {
-        'User-Agent': 'SafariBiotechAgronomy/2.5 (contact@safaribiotech.ir)',
+        'User-Agent': 'RostarAgronomy/2.5 (contact@rostar.ir)',
       },
       signal: AbortSignal.timeout(5000),
     });
@@ -759,7 +759,7 @@ async function fetchMetNorwayCurrentAndDaily(lat: number, lon: number): Promise<
     )}&lon=${lon.toFixed(4)}`;
     const resp = await fetch(url, {
       headers: {
-        'User-Agent': 'SafariBiotechAgronomy/2.5 (contact@safaribiotech.ir)',
+        'User-Agent': 'RostarAgronomy/2.5 (contact@rostar.ir)',
       },
       signal: AbortSignal.timeout(5500),
     });

@@ -186,6 +186,30 @@ function decodeDataUrlToBuffer(dataUrl: string): { buffer: Buffer; ext: string }
   };
 }
 
+function detectBufferImageExt(buf: Buffer, hint = ''): string {
+  if (buf.length >= 8 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47) {
+    return '.png';
+  }
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return '.jpg';
+  }
+  if (buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP') {
+    return '.webp';
+  }
+  if (buf.length >= 4 && buf[0] === 0x00 && buf[1] === 0x00 && (buf[2] === 0x01 || buf[2] === 0x02) && buf[3] === 0x00) {
+    return '.ico';
+  }
+  const headText = buf.subarray(0, 256).toString('utf8').trimStart();
+  if (headText.startsWith('<svg') || (headText.startsWith('<?xml') && headText.includes('<svg'))) {
+    return '.svg';
+  }
+  if (/\.ico(\?|$)/i.test(hint)) return '.ico';
+  if (/\.jpe?g(\?|$)/i.test(hint)) return '.jpg';
+  if (/\.webp(\?|$)/i.test(hint)) return '.webp';
+  if (/\.svg(\?|$)/i.test(hint)) return '.svg';
+  return '.png';
+}
+
 async function resolveLogoSourceBuffer(params: {
   iconRef: string;
   publicDir: string;
@@ -339,8 +363,10 @@ export async function syncBrandingAssetsFromSettings(params: {
 
     fs.mkdirSync(publicDir, { recursive: true });
     const tmpDir = fs.mkdtempSync(path.join(projectRoot, '.branding-tmp-'));
-    const tmpInput = path.join(tmpDir, 'source-logo');
-    fs.writeFileSync(tmpInput, resolved.buffer);
+    const inputExt = detectBufferImageExt(resolved.buffer, resolved.label);
+    const tmpInputFile = path.join(tmpDir, `source-logo${inputExt}`);
+    fs.writeFileSync(tmpInputFile, resolved.buffer);
+    const tmpInput = inputExt === '.ico' ? `${tmpInputFile}[0]` : tmpInputFile;
 
     try {
       const p192 = path.join(publicDir, 'pwa-192x192.png');

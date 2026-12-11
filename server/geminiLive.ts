@@ -240,8 +240,8 @@ export async function transcodeWavBase64ToMp3Base64(
 ): Promise<{ audioBase64: string; mimeType: string }> {
   const wavBuf = Buffer.from(wavBase64, 'base64');
   const tmpId = randomUUID();
-  const tmpWavPath = path.join(os.tmpdir(), `safari-tts-${tmpId}.wav`);
-  const tmpMp3Path = path.join(os.tmpdir(), `safari-tts-${tmpId}.mp3`);
+  const tmpWavPath = path.join(os.tmpdir(), `rostar-tts-${tmpId}.wav`);
+  const tmpMp3Path = path.join(os.tmpdir(), `rostar-tts-${tmpId}.mp3`);
 
   const cleanupTmp = () => {
     try {

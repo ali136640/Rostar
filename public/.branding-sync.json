@@ -1,7 +1,7 @@
 {
   "version": 2,
-  "sourceHash": "135b9d0c46aae0fe9cb0d8443563552fb600c60630b6434170e82541458296f4",
-  "imageSha256": "f605503cec07ba05660d051cc33ae9db01c5aefe70d2c924a4cde7b6a606e69e",
+  "sourceHash": "029f418a9584f9228866974f695b80a0aeab14370a1b1e5d460e6e791f2789cb",
+  "imageSha256": "f5a05f1d3c4429460329fe9eef52d5ca05fd8285aea0b11aaf520fbccd38879f",
   "sourceLabel": "public:favicon.ico",
   "workshopName": "روستار",
   "pwaAppName": "فروشگاه روستار",
@@ -9,5 +9,5 @@
   "appleTitle": "فروشگاه روستار",
   "appTagline": "بیش از 15 سال تجربه",
   "seoOgImageUrl": "",
-  "syncedAt": "2026-12-11T15:50:30.925Z"
+  "syncedAt": "2026-12-11T20:41:12.740Z"
 }

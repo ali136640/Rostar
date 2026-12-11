@@ -535,7 +535,7 @@ export async function syncPublicLiveDbToGithubPages(params: {
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${token}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'SafariBiotech-Store-App',
+        'User-Agent': 'Rostar-Store-App',
       };
 
       const contentsUrl = `https://api.github.com/repos/${owner}/${repo}/contents/live-db.json`;
@@ -684,7 +684,7 @@ export function registerGithubPagesRoutes(
     const rawMsg = typeof req.body?.commitMessage === 'string' ? req.body.commitMessage.trim() : '';
     const commitMessage =
       rawMsg.replace(/[\r\n]+/g, ' ').slice(0, 140) ||
-      'One-way source update from Safari Biotech workshop app';
+      'One-way source update from Rostar workshop app';
 
     if (!owner || !repo) {
       res.status(400).json({
@@ -710,7 +710,7 @@ export function registerGithubPagesRoutes(
           Accept: 'application/vnd.github+json',
           Authorization: `Bearer ${serverToken}`,
           'Content-Type': 'application/json',
-          'User-Agent': 'SafariBiotech-Store-App',
+          'User-Agent': 'Rostar-Store-App',
         };
 
         const cwdRoot = process.cwd();
@@ -1070,7 +1070,7 @@ export function registerGithubPagesRoutes(
       const serverToken = (process.env.GITHUB_TOKEN || '').trim();
       const headers: Record<string, string> = {
         Accept: 'application/vnd.github+json',
-        'User-Agent': 'SafariBiotech-Store-App',
+        'User-Agent': 'Rostar-Store-App',
       };
       if (serverToken) {
         headers.Authorization = `Bearer ${serverToken}`;
@@ -1279,7 +1279,7 @@ export function registerGithubPagesRoutes(
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${serverToken}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'SafariBiotech-Store-App',
+        'User-Agent': 'Rostar-Store-App',
       };
 
       const liveDeployPayload = getPublicLiveDbPayload ? getPublicLiveDbPayload() : null;
@@ -1375,13 +1375,13 @@ export function registerGithubPagesRoutes(
         Accept: 'application/vnd.github+json',
         Authorization: `Bearer ${serverToken}`,
         'Content-Type': 'application/json',
-        'User-Agent': 'SafariBiotech-Store-App',
+        'User-Agent': 'Rostar-Store-App',
       };
 
       const isRootPagesRepo = repo.toLowerCase() === `${owner.toLowerCase()}.github.io`;
       const basePath = customDomain || isRootPagesRepo ? '/' : './';
 
-      tempOutDir = fs.mkdtempSync(path.join(os.tmpdir(), 'safari-gh-pages-'));
+      tempOutDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rostar-gh-pages-'));
       const cwdRoot = process.cwd();
       const projectRoot = fs.existsSync(path.join(cwdRoot, 'package.json'))
         ? cwdRoot

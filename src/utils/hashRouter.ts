@@ -47,7 +47,7 @@ function stripBasePrefix(rawPathname: string): string {
   let cleaned = pathStr.replace(/^\/+|\/+$/g, '');
   if (!cleaned) return '';
 
-  // Strip GitHub Pages repo sub-path if present (e.g. /fertilierstore/product/...)
+  // Strip GitHub Pages repo sub-path if present (e.g. /rostar/product/...)
   if (typeof window !== 'undefined' && window.location?.hostname?.toLowerCase().endsWith('.github.io')) {
     const parts = cleaned.split('/').filter(Boolean);
     if (parts.length > 0) {
@@ -64,7 +64,7 @@ function stripBasePrefix(rawPathname: string): string {
       }
     }
   } else {
-    // Also strip Vite BASE_URL when configured as a non-root prefix like /fertilierstore/
+    // Also strip Vite BASE_URL when configured as a non-root prefix like /rostar/
     const viteBase =
       (typeof import.meta !== 'undefined' && (import.meta as any).env?.BASE_URL) || '/';
     const baseSeg = String(viteBase).replace(/^\/+|\/+$/g, '');

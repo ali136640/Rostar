@@ -560,7 +560,7 @@ export function AdminStoreManager({
       maskedValue: '',
       displayValue: '',
       source: 'unset',
-      placeholder: 'fertilierstore',
+      placeholder: 'rostar',
       guideSteps: ['بخش دوم نشانی مخزن در GitHub را وارد کنید.'],
     },
     {
@@ -666,6 +666,7 @@ export function AdminStoreManager({
   const [isSyncingGithubLiveDb, setIsSyncingGithubLiveDb] = useState(false);
   const [isPushingGithubSource, setIsPushingGithubSource] = useState(false);
   const [confirmPushGithubSource, setConfirmPushGithubSource] = useState(false);
+  const [pushTargetBranch, setPushTargetBranch] = useState<'main' | 'gh-pages'>('main');
   const [githubCommitMessageInput, setGithubCommitMessageInput] = useState('');
   const [githubSourcePushResult, setGithubSourcePushResult] = useState<{
     commitSha?: string;
@@ -1400,7 +1401,7 @@ export function AdminStoreManager({
   const [customDownloadPathInput, setCustomDownloadPathInput] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('safari_admin_voice_save_path_v1');
-      return !saved || saved === 'صوت-کارگاه-صفری' ? 'صوت-کارگاه-روستار' : saved;
+      return !saved || /صفری/.test(saved) ? 'صوت-کارگاه-روستار' : saved;
     } catch {
       return 'صوت-کارگاه-روستار';
     }
@@ -3985,35 +3986,6 @@ export function AdminStoreManager({
     }
   };
 
-  const handleTriggerGithubDeploy = async () => {
-    setGithubErrorMsg(null);
-    setGithubFeedbackMsg(null);
-    setIsDeployingGithub(true);
-    try {
-      const resp = await fetch(resolveApiUrl('/api/github/deploy'), {
-        method: 'POST',
-        headers: getAdminAuthHeaders(),
-        body: JSON.stringify({
-          owner: (settings.githubOwner || githubServerStatus?.envOwner || '').trim(),
-          repo: (settings.githubRepo || githubServerStatus?.envRepo || '').trim(),
-          branch: (settings.githubBranch || 'main').trim() || 'main',
-          customDomain: (settings.githubCustomDomain || '').trim(),
-          apiBaseUrl: resolvedBackendApiUrl,
-        }),
-      });
-      const parsed = await parseJsonResponseSafe<any>(resp, 'خطا در ارسال فرمان ساخت GitHub Pages');
-      if (parsed.ok && parsed.data?.ok) {
-        setGithubFeedbackMsg(parsed.data.message || 'فرمان انتشار با موفقیت به GitHub Actions ارسال شد ✓');
-      } else {
-        setGithubErrorMsg(parsed.data?.message || parsed.data?.error || parsed.errorMessage || 'ارسال فرمان انتشار انجام نشد.');
-      }
-    } catch (err: any) {
-      setGithubErrorMsg(err?.message || 'خطا در ارتباط با سرور');
-    } finally {
-      setIsDeployingGithub(false);
-    }
-  };
-
   const handleDirectPublishGithubPages = async () => {
     setGithubErrorMsg(null);
     setGithubFeedbackMsg(null);
@@ -4078,13 +4050,13 @@ export function AdminStoreManager({
   };
 
   // Strictly ONE-WAY push of updated app source code to GitHub (NEVER pulls anything back into app)
-  const handlePushSourceToGithub = async () => {
+  const handlePushSourceToGithub = async (explicitBranch?: string) => {
     setGithubErrorMsg(null);
     setGithubFeedbackMsg(null);
     setConfirmPushGithubSource(false);
     setIsPushingGithubSource(true);
     try {
-      const targetBranch = (settings.githubBranch || 'main').trim() || 'main';
+      const targetBranch = (explicitBranch || pushTargetBranch || settings.githubBranch || 'main').trim() || 'main';
       const resp = await fetch(resolveApiUrl('/api/github/push-source'), {
         method: 'POST',
         headers: getAdminAuthHeaders(),
@@ -8958,31 +8930,60 @@ export function AdminStoreManager({
                   <div>
                     <label className="flex items-center gap-1 font-bold text-stone-700 dark:text-stone-300 mb-1">
                       <span>نام مخزن گیت‌هاب (Repository)</span>
-                      <FieldHelpTooltip text="نام ریپازیتوری پروژه روی گیت‌هاب (مثلاً fertilierstore)" />
+                      <FieldHelpTooltip text="نام ریپازیتوری پروژه روی گیت‌هاب (مثلاً rostar)" />
                     </label>
                     <input
                       type="text"
                       dir="ltr"
                       value={settings.githubRepo ?? githubServerStatus?.envRepo ?? ''}
                       onChange={(e) => handleSettingChange('githubRepo', e.target.value)}
-                      placeholder="my-store-app"
+                      placeholder="rostar"
                       className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 font-mono text-left"
                     />
                   </div>
 
                   <div>
                     <label className="flex items-center gap-1 font-bold text-stone-700 dark:text-stone-300 mb-1">
-                      <span>شاخه استقرار (Branch)</span>
-                      <FieldHelpTooltip text="شاخه اصلی کدهای پروژه؛ معمولاً main است." />
+                      <span>شاخه ارسال / استقرار (Branch)</span>
+                      <FieldHelpTooltip text="می‌توانید شاخه مقصد ارسال کد را بین main (کد اصلی برنامه) یا gh-pages (شاخه انتشار سایت) انتخاب کنید." />
                     </label>
-                    <input
-                      type="text"
-                      dir="ltr"
-                      value={settings.githubBranch ?? 'main'}
-                      onChange={(e) => handleSettingChange('githubBranch', e.target.value)}
-                      placeholder="main"
-                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 font-mono text-left"
-                    />
+                    <div className="space-y-1.5">
+                      <div className="grid grid-cols-2 gap-1.5" dir="ltr">
+                        {(['main', 'gh-pages'] as const).map((br) => {
+                          const isSelected = ((settings.githubBranch || 'main').trim() || 'main') === br;
+                          return (
+                            <button
+                              key={br}
+                              type="button"
+                              onClick={() => {
+                                handleSettingChange('githubBranch', br);
+                                setPushTargetBranch(br);
+                              }}
+                              className={`px-2 py-1.5 rounded-lg font-mono text-[11px] font-bold border transition-colors ${
+                                isSelected
+                                  ? 'bg-emerald-700 text-white border-emerald-700'
+                                  : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-300 border-stone-300 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                              }`}
+                            >
+                              {br}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={settings.githubBranch ?? 'main'}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          handleSettingChange('githubBranch', v);
+                          if (v.trim() === 'gh-pages') setPushTargetBranch('gh-pages');
+                          else if (v.trim() === 'main') setPushTargetBranch('main');
+                        }}
+                        placeholder="main یا gh-pages"
+                        className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 font-mono text-left text-[11px]"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -9129,7 +9130,11 @@ export function AdminStoreManager({
                   {settings.githubOneWaySourcePushEnabled && (
                     <button
                       type="button"
-                      onClick={() => setConfirmPushGithubSource((prev) => !prev)}
+                      onClick={() => {
+                        const cur = (settings.githubBranch || 'main').trim();
+                        setPushTargetBranch(cur === 'gh-pages' ? 'gh-pages' : 'main');
+                        setConfirmPushGithubSource((prev) => !prev);
+                      }}
                       disabled={
                         isPushingGithubSource ||
                         !(settings.githubOwner || githubServerStatus?.envOwner) ||
@@ -9141,7 +9146,7 @@ export function AdminStoreManager({
                       <span>
                         {isPushingGithubSource
                           ? 'در حال ارسال یک‌طرفه کدها به گیت‌هاب...'
-                          : 'ارسال کدهای بروزشده به ریپو گیت‌هاب (یک‌طرفه)'}
+                          : 'ارسال کد به ریپو گیت‌هاب (main یا gh-pages)'}
                       </span>
                     </button>
                   )}
@@ -9161,30 +9166,63 @@ export function AdminStoreManager({
                 </div>
 
                 {settings.githubOneWaySourcePushEnabled && confirmPushGithubSource && (
-                  <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 space-y-2.5 text-[11px]">
+                  <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 space-y-3 text-[11px]">
                     <div className="font-bold text-amber-950 dark:text-amber-200 flex items-center gap-1.5">
                       <span>🛡️</span>
-                      <span>تایید ارسال یک‌طرفه کدهای بروزشده برنامه به مخزن گیت‌هاب (فقط App ← GitHub)</span>
+                      <span>انتخاب شاخه مقصد و تایید ارسال یک‌طرفه کدهای بروزشده (فقط App ← GitHub)</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-amber-900 dark:text-amber-200">شاخه مقصد ارسال کد:</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPushTargetBranch('main');
+                          handleSettingChange('githubBranch', 'main');
+                        }}
+                        className={`px-3 py-1.5 rounded-lg font-mono font-bold border transition-colors ${
+                          pushTargetBranch === 'main'
+                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
+                            : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-amber-300 dark:border-amber-700'
+                        }`}
+                        dir="ltr"
+                      >
+                        main (شاخه اصلی کد)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPushTargetBranch('gh-pages');
+                          handleSettingChange('githubBranch', 'gh-pages');
+                        }}
+                        className={`px-3 py-1.5 rounded-lg font-mono font-bold border transition-colors ${
+                          pushTargetBranch === 'gh-pages'
+                            ? 'bg-emerald-800 text-white border-emerald-800 shadow-xs'
+                            : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-amber-300 dark:border-amber-700'
+                        }`}
+                        dir="ltr"
+                      >
+                        gh-pages (شاخه گیت‌هاب پیجز)
+                      </button>
                     </div>
                     <p className="text-amber-900 dark:text-amber-200/90 leading-relaxed">
-                      شاخه <code className="font-mono font-bold" dir="ltr">{(settings.githubBranch || 'main').trim() || 'main'}</code> در مخزن گیت‌هاب متصل، آخرین نسخه کدهای برنامه را دریافت و جایگزین می‌کند. فایل‌های محرمانه (مانند <code className="font-mono" dir="ltr">.env</code>، نشست‌ها و پوشه <code className="font-mono" dir="ltr">data/</code>) ارسال نمی‌شوند و <strong>هیچ کدی هرگز از گیت‌هاب به برنامه برگردانده نمی‌شود</strong>.
+                      شاخه <code className="font-mono font-bold" dir="ltr">{pushTargetBranch}</code> در مخزن گیت‌هاب متصل، آخرین نسخه کدهای برنامه را دریافت و جایگزین می‌کند. فایل‌های محرمانه (مانند <code className="font-mono" dir="ltr">.env</code>، نشست‌ها و پوشه <code className="font-mono" dir="ltr">data/</code>) ارسال نمی‌شوند و <strong>هیچ کدی هرگز از گیت‌هاب به برنامه برگردانده نمی‌شود</strong>.
                     </p>
                     <div className="flex flex-col sm:flex-row gap-2">
                       <input
                         type="text"
                         value={githubCommitMessageInput}
                         onChange={(e) => setGithubCommitMessageInput(e.target.value)}
-                        placeholder="پیام کامیت اختیاری (مثال: بروزرسانی جدید فروشگاه و تنظیمات برند)"
+                        placeholder="پیام کامیت اختیاری (مثال: بروزرسانی جدید فروشگاه روستار)"
                         className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-700 text-stone-800 dark:text-stone-100 text-[11px]"
                       />
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         <button
                           type="button"
-                          onClick={handlePushSourceToGithub}
+                          onClick={() => void handlePushSourceToGithub(pushTargetBranch)}
                           disabled={isPushingGithubSource}
                           className="px-3.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[11px]"
                         >
-                          تایید و ارسال به گیت‌هاب ⬆️
+                          تایید و ارسال به {pushTargetBranch} ⬆️
                         </button>
                         <button
                           type="button"

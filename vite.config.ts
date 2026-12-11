@@ -15,7 +15,7 @@ import {
 } from './src/data/seoCatalogMeta.ts';
 import { buildWebManifestObject, resolveBrandingMetadata } from './server/brandingAssets.ts';
 
-const SITE_CANONICAL_BASE = 'https://ali136640.github.io/fertilierstore';
+const SITE_CANONICAL_BASE = 'https://ali136640.github.io/rostar';
 
 function escapeHtmlAttr(raw: string): string {
   return String(raw || '')
@@ -79,7 +79,7 @@ function prerenderSeoRoutesPlugin(isRelativeBase: boolean) {
         url: `${SITE_CANONICAL_BASE}/`,
         logo: `${SITE_CANONICAL_BASE}/pwa-512x512.png`,
         telephone: '09151182490',
-        sameAs: ['https://t.me/fertilierstorebot', 'https://www.instagram.com/fertilier.store'],
+        sameAs: ['https://t.me/rostarbot', 'https://www.instagram.com/rostar.store'],
       };
 
       const routes: PrerenderRouteMeta[] = [

@@ -180,8 +180,8 @@ export async function renderInstagramPostSlides(
   }
 
   const coverImg = input.coverImageUrl ? await loadImageElement(input.coverImageUrl) : null;
-  const cleanHandle = (input.instagramHandle || 'fertilier.store').replace(/^@+/, '');
-  const cleanBot = (input.botUsername || 'fertilierstorebot').replace(/^@+/, '');
+  const cleanHandle = (input.instagramHandle || 'rostar.store').replace(/^@+/, '');
+  const cleanBot = (input.botUsername || 'rostarbot').replace(/^@+/, '');
   const cleanWorkshop = (input.workshopName || 'روستار').trim();
 
   const slideContents: Array<{
@@ -363,8 +363,8 @@ function parseReelScenes(input: RenderReelVideoInput): Array<{ badge: string; ti
     }
   }
 
-  const cleanHandle = (input.instagramHandle || 'fertilier.store').replace(/^@+/, '');
-  const cleanBot = (input.botUsername || 'fertilierstorebot').replace(/^@+/, '');
+  const cleanHandle = (input.instagramHandle || 'rostar.store').replace(/^@+/, '');
+  const cleanBot = (input.botUsername || 'rostarbot').replace(/^@+/, '');
   scenes.push({
     badge: '🛒 سفارش مستقیم کارگاه',
     title: 'خرید بی‌واسطه و ارسال سراسری',
@@ -470,8 +470,8 @@ export async function renderInstagramReelVideo(
     if (ev.data && ev.data.size > 0) chunks.push(ev.data);
   };
 
-  const cleanHandle = (input.instagramHandle || 'fertilier.store').replace(/^@+/, '');
-  const cleanBot = (input.botUsername || 'fertilierstorebot').replace(/^@+/, '');
+  const cleanHandle = (input.instagramHandle || 'rostar.store').replace(/^@+/, '');
+  const cleanBot = (input.botUsername || 'rostarbot').replace(/^@+/, '');
   const cleanWorkshop = (input.workshopName || 'روستار').trim();
 
   const renderFrame = (elapsedMs: number) => {

@@ -4298,12 +4298,12 @@ export function CustomerMobileApp({
                     const resolvedBotUser = (
                       liveBotUsername ||
                       storeSettings.telegramBotUsername ||
-                      'fertilierstorebot'
+                      'rostarbot'
                     )
                       .replace(/^@+/, '')
                       .trim();
                     const tgBotUrl = `https://t.me/${resolvedBotUser}`;
-                    const igHandle = (storeSettings.instagramUsername || 'fertilier.store').replace(/^@+/, '').trim();
+                    const igHandle = (storeSettings.instagramUsername || 'rostar.store').replace(/^@+/, '').trim();
                     const igUrl =
                       sanitizeSafeHttpUrl(storeSettings.instagramUrl) ||
                       `https://www.instagram.com/${encodeURIComponent(igHandle)}/`;
@@ -7573,7 +7573,7 @@ export function CustomerMobileApp({
                 const resolvedBotUser = (
                   liveBotUsername ||
                   storeSettings.telegramBotUsername ||
-                  'fertilierstorebot'
+                  'rostarbot'
                 )
                   .replace(/^@+/, '')
                   .trim();

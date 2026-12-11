@@ -791,21 +791,21 @@ export const LegalTrustViews: React.FC<{
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
                   <a
-                    href="https://t.me/fertilierstorebot"
+                    href="https://t.me/rostarbot"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold"
                   >
                     <Send className="w-3.5 h-3.5" />
-                    <span>ربات تلگرام @fertilierstorebot</span>
+                    <span>ربات تلگرام @rostarbot</span>
                   </a>
                   <a
-                    href="https://www.instagram.com/fertilier.store/"
+                    href="https://www.instagram.com/rostar.store/"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold"
                   >
-                    <span>اینستاگرام @fertilier.store</span>
+                    <span>اینستاگرام @rostar.store</span>
                   </a>
                 </div>
               </div>
