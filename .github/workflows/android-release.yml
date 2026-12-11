@@ -56,7 +56,7 @@ jobs:
           echo '<!doctype html><html><body>ok</body></html>' > www/index.html
           cat > capacitor.config.json <<'JSON'
           {
-            "appId": "store.fertilier.app",
+            "appId": "store.rostar.app",
             "appName": "روستار",
             "webDir": "www",
             "server": { "url": "https://ali136640.github.io/Rostar/" },
@@ -104,7 +104,7 @@ jobs:
             --ks-pass "pass:${{ secrets.ANDROID_KEYSTORE_PASSWORD }}" \
             --key-pass "pass:${{ secrets.ANDROID_KEY_PASSWORD }}" \
             --out fertilierstore-latest.apk aligned.apk
-          apksigner verify --print-certs fertilierstore-latest.apk
+          apksigner verify --print-certs Rostar.apk
 
       - name: Create release
         env:
@@ -113,7 +113,7 @@ jobs:
           set -e
           TAG="android-$(date -u +%Y%m%d-%H%M)"
           VER="${{ github.event.inputs.app_version }}"
-          gh release create "$TAG" fertilierstore-latest.apk \
+          gh release create "$TAG" Rostar.apk \
             --title "Android APK v${VER}" \
             --notes "نسخهٔ اندروید روستار (نام و لوگوی جدید). وب‌اپ زنده را داخل اپ باز می‌کند." \
             --latest
