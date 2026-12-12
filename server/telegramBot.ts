@@ -476,10 +476,13 @@ function appendQueryParams(baseUrl: string, params: Record<string, string>): str
 function buildUrlOrWebAppButton(text: string, rawUrl: string): { text: string; url?: string; web_app?: { url: string } } {
   const clean = rawUrl.trim();
   try {
-    const host = new URL(clean).hostname.toLowerCase();
+    const parsed = new URL(clean);
+    const host = parsed.hostname.toLowerCase();
     if (host === 't.me' || host.endsWith('.t.me') || host === 'telegram.me') {
       return { text, url: clean };
     }
+    parsed.searchParams.set('view', 'mini');
+    return { text, web_app: { url: parsed.toString() } };
   } catch {
     // ignore parse failure
   }
@@ -719,15 +722,14 @@ class TelegramStoreBotService {
     const envToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
     const envAdminChat = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
     const envStorageChat = (process.env.TELEGRAM_STORAGE_CHAT_ID || '').trim();
-    const envAppUrl = (process.env.PUBLIC_APP_URL || process.env.APP_URL || '').trim();
 
     return {
       botToken: (loaded.botToken || envToken || '').trim(),
       botId: loaded.botId,
       botUsername: loaded.botUsername,
       botFirstName: loaded.botFirstName,
-      webAppUrl: (loaded.webAppUrl || envAppUrl || '').trim(),
-      menuOpenUrl: (loaded.menuOpenUrl || '').trim(),
+      webAppUrl: sanitizeHttpsUrl(loaded.webAppUrl),
+      menuOpenUrl: sanitizeHttpsUrl(loaded.menuOpenUrl),
       mode: loaded.mode === 'webhook' ? 'webhook' : 'polling',
       adminChatId: (loaded.adminChatId || envAdminChat || '').trim(),
       storageChatId: (loaded.storageChatId || envStorageChat || '').trim(),
@@ -1103,16 +1105,18 @@ class TelegramStoreBotService {
   }
 
   private getEffectiveWebAppUrl(): string {
-    const fromSettings = sanitizeHttpsUrl(this.snapshot.settings?.telegramWebAppUrl);
-    if (fromSettings) return fromSettings;
-    const fromConfig = sanitizeHttpsUrl(this.config.webAppUrl);
-    if (fromConfig) return fromConfig;
-    return sanitizeHttpsUrl(process.env.PUBLIC_APP_URL || process.env.APP_URL);
+    if (typeof this.snapshot.settings?.telegramWebAppUrl === 'string') {
+      return sanitizeHttpsUrl(this.snapshot.settings.telegramWebAppUrl);
+    }
+    return sanitizeHttpsUrl(this.config.webAppUrl);
   }
 
   private getEffectiveMenuOpenUrl(): string {
-    const dedicatedFromSettings = sanitizeHttpsUrl(this.snapshot.settings?.telegramMenuOpenUrl);
-    if (dedicatedFromSettings) return dedicatedFromSettings;
+    if (typeof this.snapshot.settings?.telegramMenuOpenUrl === 'string') {
+      const dedicated = sanitizeHttpsUrl(this.snapshot.settings.telegramMenuOpenUrl);
+      if (dedicated) return dedicated;
+      return this.getEffectiveWebAppUrl();
+    }
     const dedicatedFromConfig = sanitizeHttpsUrl(this.config.menuOpenUrl);
     if (dedicatedFromConfig) return dedicatedFromConfig;
     return this.getEffectiveWebAppUrl();
@@ -1288,23 +1292,23 @@ class TelegramStoreBotService {
     if (input.settings && typeof input.settings === 'object') {
       // Strip sensitive admin credentials before saving snapshot
       const { adminPassword: _pw, ...safeSettings } = input.settings;
+      const hasWebField = typeof safeSettings.telegramWebAppUrl === 'string';
+      const hasMenuOpenField = typeof safeSettings.telegramMenuOpenUrl === 'string';
       const incomingWebUrl = sanitizeHttpsUrl(safeSettings.telegramWebAppUrl);
       const incomingMenuOpenUrl = sanitizeHttpsUrl(safeSettings.telegramMenuOpenUrl);
       this.snapshot.settings = {
         ...safeSettings,
-        ...(incomingWebUrl ? { telegramWebAppUrl: incomingWebUrl } : {}),
-        ...(incomingMenuOpenUrl ? { telegramMenuOpenUrl: incomingMenuOpenUrl } : {}),
+        ...(hasWebField ? { telegramWebAppUrl: incomingWebUrl } : {}),
+        ...(hasMenuOpenField ? { telegramMenuOpenUrl: incomingMenuOpenUrl } : {}),
       };
       let cfgDirty = false;
-      if (incomingWebUrl && incomingWebUrl !== this.config.webAppUrl) {
+      if (hasWebField && incomingWebUrl !== (this.config.webAppUrl || '')) {
         this.config.webAppUrl = incomingWebUrl;
         cfgDirty = true;
       }
-      if (typeof safeSettings.telegramMenuOpenUrl === 'string') {
-        if (incomingMenuOpenUrl !== (this.config.menuOpenUrl || '')) {
-          this.config.menuOpenUrl = incomingMenuOpenUrl;
-          cfgDirty = true;
-        }
+      if (hasMenuOpenField && incomingMenuOpenUrl !== (this.config.menuOpenUrl || '')) {
+        this.config.menuOpenUrl = incomingMenuOpenUrl;
+        cfgDirty = true;
       }
       if (cfgDirty) {
         this.saveConfig();
@@ -1364,7 +1368,6 @@ class TelegramStoreBotService {
     const envToken = (process.env.TELEGRAM_BOT_TOKEN || '').trim();
     const envAdmin = (process.env.TELEGRAM_ADMIN_CHAT_ID || '').trim();
     const envStorage = (process.env.TELEGRAM_STORAGE_CHAT_ID || '').trim();
-    const envUrl = sanitizeHttpsUrl(process.env.PUBLIC_APP_URL || process.env.APP_URL);
     let changed = false;
     if (envToken && envToken !== this.config.botToken) {
       this.config.botToken = envToken;
@@ -1379,10 +1382,6 @@ class TelegramStoreBotService {
       this.config.storageChatId = envStorage;
       changed = true;
     }
-    if (envUrl && !this.config.webAppUrl) {
-      this.config.webAppUrl = envUrl;
-      changed = true;
-    }
     if (changed) {
       this.saveConfig();
       if (this.config.botToken && this.config.enabled) {
@@ -1392,16 +1391,22 @@ class TelegramStoreBotService {
   }
 
   private async syncAllMenuButtons(): Promise<void> {
+    if (!this.config.botToken) return;
     const openUrl = this.buildMenuOpenUrlForChat();
-    if (!openUrl || !isHttpsUrl(openUrl) || !this.config.botToken) return;
     try {
-      await this.tgCall('setChatMenuButton', {
-        menu_button: {
-          type: 'web_app',
-          text: TELEGRAM_MENU_BUTTON_LABEL,
-          web_app: { url: openUrl },
-        },
-      });
+      if (!this.isCapEnabled('cap-menu-btn') || !openUrl || !isHttpsUrl(openUrl)) {
+        await this.tgCall('setChatMenuButton', {
+          menu_button: { type: 'commands' },
+        });
+      } else {
+        await this.tgCall('setChatMenuButton', {
+          menu_button: {
+            type: 'web_app',
+            text: TELEGRAM_MENU_BUTTON_LABEL,
+            web_app: { url: openUrl },
+          },
+        });
+      }
       this.syncedMenuChats.clear();
       for (const uid of Object.keys(this.userPhones)) {
         const numId = Number(uid);
@@ -1476,19 +1481,15 @@ class TelegramStoreBotService {
       this.saveSnapshot();
     }
 
-    if (typeof params.webAppUrl === 'string' && params.webAppUrl.trim()) {
-      const cleanUrl = sanitizeHttpsUrl(params.webAppUrl) || params.webAppUrl.trim().replace(/\/+$/, '');
-      if (!isDeadLegacyAiStudioUrl(cleanUrl)) {
-        this.config.webAppUrl = cleanUrl;
-        if (isHttpsUrl(cleanUrl)) {
-          this.snapshot.settings = {
-            ...this.snapshot.settings,
-            telegramWebAppUrl: cleanUrl,
-          };
-          this.saveSnapshot();
-          this.deps.onWebAppUrlConfigured?.(cleanUrl);
-        }
-      }
+    if (typeof params.webAppUrl === 'string') {
+      const cleanUrl = sanitizeHttpsUrl(params.webAppUrl);
+      this.config.webAppUrl = cleanUrl;
+      this.snapshot.settings = {
+        ...this.snapshot.settings,
+        telegramWebAppUrl: cleanUrl,
+      };
+      this.saveSnapshot();
+      this.deps.onWebAppUrlConfigured?.(cleanUrl);
     }
     if (typeof params.menuOpenUrl === 'string') {
       const cleanMenuOpen = sanitizeHttpsUrl(params.menuOpenUrl);
@@ -1908,11 +1909,8 @@ class TelegramStoreBotService {
     const base = this.getEffectiveWebAppUrl();
     if (!isHttpsUrl(base)) return null;
     const query: Record<string, string> = { ...(extraParams || {}) };
-    if (query.view === 'fullscreen') {
-      delete query.view;
-    } else if (!query.view) {
-      query.view = 'mini';
-    }
+    // All in-bot entries must open as compact mobile sheet (ONLY Menu "Open" button opens fullscreen)
+    query.view = 'mini';
     if (tab) {
       query.tab = tab === 'workshop_info' ? 'profile' : tab;
     }
@@ -1951,14 +1949,12 @@ class TelegramStoreBotService {
   }
 
   private buildMenuOpenUrlForChat(chatId?: number | string): string | null {
-    const dedicated = sanitizeHttpsUrl(this.snapshot.settings?.telegramMenuOpenUrl || this.config.menuOpenUrl);
-    const base = dedicated || this.getEffectiveWebAppUrl();
+    const base = this.getEffectiveMenuOpenUrl();
     if (!isHttpsUrl(base)) return null;
     try {
       const u = new URL(base);
-      if (!u.searchParams.has('view')) {
-        u.searchParams.set('view', 'mini');
-      }
+      // ONLY Telegram Chat Menu "Open" button launches Fullscreen Mini App
+      u.searchParams.set('view', 'fullscreen');
       const isStaticHost =
         u.hostname.endsWith('.github.io') ||
         u.hostname.endsWith('.pages.dev') ||
@@ -1989,7 +1985,8 @@ class TelegramStoreBotService {
   }
 
   private async syncUserChatMenuButton(chatId: number): Promise<void> {
-    if (!this.isCapEnabled('cap-menu-btn')) {
+    const url = this.buildMenuOpenUrlForChat(chatId);
+    if (!this.isCapEnabled('cap-menu-btn') || !url || !isHttpsUrl(url)) {
       try {
         await this.tgCall('setChatMenuButton', {
           chat_id: chatId,
@@ -2000,8 +1997,6 @@ class TelegramStoreBotService {
       }
       return;
     }
-    const url = this.buildMenuOpenUrlForChat(chatId);
-    if (!url) return;
     try {
       await this.tgCall('setChatMenuButton', {
         chat_id: chatId,
@@ -5630,23 +5625,9 @@ class TelegramStoreBotService {
     app.post('/api/telegram/configure', ...tgPermMw, async (req: Request, res: Response) => {
       try {
         const body = req.body || {};
-        const forwardedHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').trim();
-        const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
-          .split(',')[0]
-          .trim();
-        const inferredOrigin =
-          forwardedHost && !forwardedHost.startsWith('127.0.0.1') && !forwardedHost.startsWith('localhost')
-            ? `${forwardedProto || 'https'}://${forwardedHost}`
-            : '';
-
         const result = await this.configureAndStart({
           botToken: typeof body.botToken === 'string' ? body.botToken : undefined,
-          webAppUrl:
-            typeof body.webAppUrl === 'string' && body.webAppUrl.trim()
-              ? body.webAppUrl.trim()
-              : body.menuOpenUrl !== undefined
-              ? undefined
-              : inferredOrigin || undefined,
+          webAppUrl: typeof body.webAppUrl === 'string' ? body.webAppUrl.trim() : undefined,
           menuOpenUrl: typeof body.menuOpenUrl === 'string' ? body.menuOpenUrl.trim() : undefined,
           mode: body.mode === 'webhook' ? 'webhook' : body.mode === 'polling' ? 'polling' : undefined,
           adminChatId: typeof body.adminChatId === 'string' ? body.adminChatId : undefined,

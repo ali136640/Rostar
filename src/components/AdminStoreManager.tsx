@@ -721,17 +721,11 @@ export function AdminStoreManager({
             const nextRepo = prev.githubRepo || data.envRepo || '';
             const nextApi = normalizeBaseUrl(prev.githubApiBaseUrl) || normalizeBaseUrl(defaultUrl) || '';
             const nextEnabled = Boolean(prev.githubPagesEnabled || data.autoConfigured);
-            const nextTgWebApp =
-              normalizeBaseUrl(prev.telegramWebAppUrl) ||
-              normalizeBaseUrl(data.pagesUrl) ||
-              normalizeBaseUrl(defaultUrl) ||
-              '';
             if (
               nextOwner === (prev.githubOwner || '') &&
               nextRepo === (prev.githubRepo || '') &&
               nextApi === (prev.githubApiBaseUrl || '') &&
-              nextEnabled === Boolean(prev.githubPagesEnabled) &&
-              nextTgWebApp === (prev.telegramWebAppUrl || '')
+              nextEnabled === Boolean(prev.githubPagesEnabled)
             ) {
               return prev;
             }
@@ -742,7 +736,6 @@ export function AdminStoreManager({
               githubApiBaseUrl: nextApi,
               githubBranch: prev.githubBranch || 'main',
               githubPagesEnabled: nextEnabled,
-              telegramWebAppUrl: nextTgWebApp,
             };
           });
         }
@@ -3825,7 +3818,9 @@ export function AdminStoreManager({
       githubBranch: (settings.githubBranch || 'main').trim() || 'main',
       githubCustomDomain: (settings.githubCustomDomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, ''),
       githubApiBaseUrl: normalizeBaseUrl(settings.githubApiBaseUrl),
+      telegramMenuOpenUrl: normalizeBaseUrl(settings.telegramMenuOpenUrl),
       telegramWebAppUrl: normalizeBaseUrl(settings.telegramWebAppUrl),
+      telegramShareBaseUrl: normalizeBaseUrl(settings.telegramShareBaseUrl),
       workshopLat:
         settings.workshopLat !== undefined && Number.isFinite(Number(settings.workshopLat))
           ? Number(settings.workshopLat)
@@ -9015,10 +9010,10 @@ export function AdminStoreManager({
                       ✈️ لینک‌های مجزای ربات تلگرام (هر بخش به‌صورت تکی قابل ویرایش است):
                     </div>
                     <div className="font-mono text-[10.5px] text-indigo-800 dark:text-indigo-300 break-all" dir="ltr">
-                      Open: {settings.telegramMenuOpenUrl || settings.telegramWebAppUrl || 'تنظیم نشده'}
+                      Open (تمام‌صفحه): {settings.telegramMenuOpenUrl || settings.telegramWebAppUrl || 'تنظیم نشده (در پنل مدیر)'}
                     </div>
                     <div className="font-mono text-[10.5px] text-sky-800 dark:text-sky-300 break-all" dir="ltr">
-                      WebApp: {settings.telegramWebAppUrl || computedGithubPagesUrl || githubServerStatus?.defaultApiBaseUrl || 'تنظیم نشده'}
+                      داخل ربات (صفحه کوچک موبایل): {settings.telegramWebAppUrl || 'تنظیم نشده (در پنل مدیر)'}
                     </div>
                   </div>
                   <button

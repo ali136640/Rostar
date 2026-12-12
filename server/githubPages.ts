@@ -297,8 +297,9 @@ async function ensureGithubPagesConfig(
   owner: string,
   repo: string,
   headers: Record<string, string>,
-  mode: 'workflow' | 'gh_pages_branch',
-  customDomain: string
+  mode: 'workflow' | 'gh_pages_branch' | 'legacy_root',
+  customDomain: string,
+  legacyBranch = 'gh-pages'
 ): Promise<{ ok: boolean; configuredAction?: 'created' | 'updated' | 'already_ok'; error?: string }> {
   try {
     const pagesEndpoint = `https://api.github.com/repos/${owner}/${repo}/pages`;
@@ -311,7 +312,9 @@ async function ensureGithubPagesConfig(
     const desiredPayload: Record<string, unknown> =
       mode === 'gh_pages_branch'
         ? { build_type: 'legacy', source: { branch: 'gh-pages', path: '/' } }
-        : { build_type: 'workflow' };
+        : mode === 'legacy_root'
+          ? { build_type: 'legacy', source: { branch: legacyBranch || 'main', path: '/' } }
+          : { build_type: 'workflow' };
     if (customDomain) {
       desiredPayload.cname = customDomain;
     }
@@ -336,9 +339,10 @@ async function ensureGithubPagesConfig(
       const currentBranch = pagesJson?.source?.branch || '';
       const currentPath = pagesJson?.source?.path || '';
       const currentCname = pagesJson?.cname || '';
+      const targetBranch = mode === 'legacy_root' ? (legacyBranch || 'main') : 'gh-pages';
       const alreadyMatching =
-        mode === 'gh_pages_branch'
-          ? currentBuildType === 'legacy' && currentBranch === 'gh-pages' && currentPath === '/'
+        mode === 'gh_pages_branch' || mode === 'legacy_root'
+          ? currentBuildType === 'legacy' && currentBranch === targetBranch && currentPath === '/'
           : currentBuildType === 'workflow';
 
       if (alreadyMatching && (!customDomain || currentCname === customDomain)) {
@@ -364,6 +368,206 @@ async function ensureGithubPagesConfig(
     return { ok: false, error: `HTTP ${getResp.status}` };
   } catch (err: any) {
     return { ok: false, error: err?.message || 'Pages configuration check failed' };
+  }
+}
+
+function buildCaseAliasRedirectHtml(canonicalRepo: string): string {
+  const safeRepo = canonicalRepo.replace(/[^a-zA-Z0-9._-]/g, '') || 'Rostar';
+  const lowerRepo = safeRepo.toLowerCase();
+  return `<!doctype html>
+<!-- rostar-case-redirect -->
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="robots" content="noindex" />
+  <title>در حال انتقال به ${safeRepo}...</title>
+  <meta http-equiv="refresh" content="0; url=/${safeRepo}/" />
+  <script>
+    (function () {
+      try {
+        var path = window.location.pathname || '/';
+        var rx = new RegExp('^\\\\/(?:' + ${JSON.stringify(lowerRepo)} + ')(\\\\/.*)?$', 'i');
+        var m = rx.exec(path);
+        var rest = m && m[1] ? m[1] : '/';
+        var target = window.location.origin + '/${safeRepo}' + rest + (window.location.search || '') + (window.location.hash || '');
+        window.location.replace(target);
+      } catch (e) {
+        window.location.replace('/${safeRepo}/');
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p style="font-family:sans-serif;text-align:center;padding:24px;">
+    در حال انتقال به <a href="/${safeRepo}/">/${safeRepo}/</a> ...
+  </p>
+</body>
+</html>
+`;
+}
+
+async function upsertGithubContentFile(params: {
+  owner: string;
+  repo: string;
+  branch: string;
+  filePath: string;
+  content: string;
+  message: string;
+  headers: Record<string, string>;
+  onlyIfMissingOrMarked?: string;
+}): Promise<{ ok: boolean; skipped?: boolean; error?: string }> {
+  const endpoint = `https://api.github.com/repos/${params.owner}/${params.repo}/contents/${params.filePath}`;
+  let existingSha: string | undefined;
+  let existingContent = '';
+  const checkResp = await fetch(`${endpoint}?ref=${encodeURIComponent(params.branch)}`, {
+    method: 'GET',
+    headers: params.headers,
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null);
+
+  if (checkResp && checkResp.ok) {
+    const json = (await checkResp.json().catch(() => null)) as any;
+    if (json?.sha) {
+      existingSha = String(json.sha);
+    }
+    if (typeof json?.content === 'string') {
+      try {
+        existingContent = Buffer.from(json.content.replace(/\s+/g, ''), 'base64').toString('utf8');
+      } catch {
+        existingContent = '';
+      }
+    }
+    if (params.onlyIfMissingOrMarked && !existingContent.includes(params.onlyIfMissingOrMarked)) {
+      return { ok: true, skipped: true };
+    }
+    if (existingContent === params.content) {
+      return { ok: true, skipped: true };
+    }
+  }
+
+  const putResp = await fetch(endpoint, {
+    method: 'PUT',
+    headers: params.headers,
+    body: JSON.stringify({
+      message: params.message,
+      content: Buffer.from(params.content, 'utf8').toString('base64'),
+      branch: params.branch,
+      ...(existingSha ? { sha: existingSha } : {}),
+    }),
+    signal: AbortSignal.timeout(10000),
+  }).catch(() => null);
+
+  if (!putResp || !putResp.ok) {
+    const errJson = putResp ? ((await putResp.json().catch(() => null)) as any) : null;
+    return { ok: false, error: errJson?.message || `HTTP ${putResp?.status || 'network'}` };
+  }
+  return { ok: true };
+}
+
+async function ensureGithubLowercaseAliasRepo(params: {
+  owner: string;
+  repo: string;
+  headers: Record<string, string>;
+}): Promise<{ ok: boolean; skipped?: boolean; aliasUrl?: string; message?: string; error?: string }> {
+  const { owner, repo, headers } = params;
+  const repoLower = repo.toLowerCase();
+  const rootPagesRepo = `${owner}.github.io`;
+  if (!owner || !repo || repoLower === rootPagesRepo.toLowerCase() || repo === repoLower) {
+    return { ok: true, skipped: true };
+  }
+
+  const aliasUrl = `https://${owner}.github.io/${repoLower}/`;
+  try {
+    let defaultBranch = 'main';
+    const rootRepoEndpoint = `https://api.github.com/repos/${owner}/${rootPagesRepo}`;
+    const checkRepoResp = await fetch(rootRepoEndpoint, {
+      headers,
+      signal: AbortSignal.timeout(8000),
+    }).catch(() => null);
+
+    if (!checkRepoResp || checkRepoResp.status === 404) {
+      const createResp = await fetch('https://api.github.com/user/repos', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          name: rootPagesRepo,
+          description: `Case-insensitive GitHub Pages alias for ${owner}/${repo}`,
+          private: false,
+          auto_init: false,
+        }),
+        signal: AbortSignal.timeout(10000),
+      }).catch(() => null);
+      if (!createResp || (!createResp.ok && createResp.status !== 201 && createResp.status !== 422)) {
+        const errJson = createResp ? ((await createResp.json().catch(() => null)) as any) : null;
+        return {
+          ok: false,
+          aliasUrl,
+          error:
+            errJson?.message ||
+            `برای فعال‌سازی خودکار لینک کوچک (${aliasUrl})، مخزن ${owner}/${rootPagesRepo} را در گیت‌هاب ایجاد کنید یا به توکن دسترسی ایجاد مخزن بدهید.`,
+        };
+      }
+    } else if (checkRepoResp.ok) {
+      const repoJson = (await checkRepoResp.json().catch(() => null)) as any;
+      if (repoJson?.default_branch) {
+        defaultBranch = String(repoJson.default_branch);
+      }
+    }
+
+    const redirectHtml = buildCaseAliasRedirectHtml(repo);
+    const up1 = await upsertGithubContentFile({
+      owner,
+      repo: rootPagesRepo,
+      branch: defaultBranch,
+      filePath: `${repoLower}/index.html`,
+      content: redirectHtml,
+      message: `Ensure /${repoLower}/ redirects seamlessly to /${repo}/`,
+      headers,
+    });
+    if (!up1.ok) {
+      return { ok: false, aliasUrl, error: up1.error || 'خطا در ثبت ریدایرکت حروف کوچک' };
+    }
+
+    await upsertGithubContentFile({
+      owner,
+      repo: rootPagesRepo,
+      branch: defaultBranch,
+      filePath: '404.html',
+      content: redirectHtml,
+      message: `Ensure case-insensitive /${repoLower}/* redirects to /${repo}/*`,
+      headers,
+      onlyIfMissingOrMarked: 'rostar-case-redirect',
+    }).catch(() => null);
+
+    await upsertGithubContentFile({
+      owner,
+      repo: rootPagesRepo,
+      branch: defaultBranch,
+      filePath: '.nojekyll',
+      content: '',
+      message: 'Ensure .nojekyll on root Pages alias',
+      headers,
+      onlyIfMissingOrMarked: '__never_overwrite__',
+    }).catch(() => null);
+
+    await ensureGithubPagesConfig(owner, rootPagesRepo, headers, 'legacy_root', '', defaultBranch);
+    await fetch(`https://api.github.com/repos/${owner}/${rootPagesRepo}/pages/builds`, {
+      method: 'POST',
+      headers,
+      signal: AbortSignal.timeout(6000),
+    }).catch(() => null);
+
+    return {
+      ok: true,
+      aliasUrl,
+      message: `آدرس حروف کوچک (${aliasUrl}) نیز هم‌زمان به /${repo}/ متصل شد ✓`,
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      aliasUrl,
+      error: err?.message || 'خطا در تنظیم ریدایرکت حروف کوچک',
+    };
   }
 }
 
@@ -974,6 +1178,8 @@ export function registerGithubPagesRoutes(
         lastSourcePushCommitSha = newCommitSha;
         lastSourcePushBranch = branch;
 
+        const aliasResult = await ensureGithubLowercaseAliasRepo({ owner, repo, headers }).catch(() => null);
+
         return {
           ok: true as const,
           oneWay: true as const,
@@ -987,7 +1193,11 @@ export function registerGithubPagesRoutes(
           uploadedBlobs,
           reusedBlobs,
           pushedAt: lastSourcePushAt,
-          message: `کدهای بروزشده برنامه (${treeEntries.length} فایل؛ ${uploadedBlobs} فایل جدید/ویرایش‌شده و ${reusedBlobs} فایل بدون تغییر) به‌صورت کاملاً یک‌طرفه روی شاخه ${branch} گیت‌هاب ثبت شد ✓`,
+          aliasConfigured: Boolean(aliasResult?.ok && !aliasResult?.skipped),
+          aliasUrl: aliasResult?.aliasUrl,
+          message:
+            `کدهای بروزشده برنامه (${treeEntries.length} فایل؛ ${uploadedBlobs} فایل جدید/ویرایش‌شده و ${reusedBlobs} فایل بدون تغییر) به‌صورت کاملاً یک‌طرفه روی شاخه ${branch} گیت‌هاب ثبت شد ✓` +
+            (aliasResult?.message ? ` (${aliasResult.message})` : ''),
         };
       } catch (err: any) {
         return {
@@ -1328,12 +1538,18 @@ export function registerGithubPagesRoutes(
         return;
       }
 
+      const aliasRes = await ensureGithubLowercaseAliasRepo({ owner, repo, headers }).catch(() => null);
+
       res.json({
         ok: true,
         pagesAutoConfigured: pagesConfigResult.ok,
+        aliasConfigured: Boolean(aliasRes?.ok && !aliasRes?.skipped),
+        aliasUrl: aliasRes?.aliasUrl,
         actionsUrl: `https://github.com/${owner}/${repo}/actions/workflows/${WORKFLOW_FILENAME}`,
         pagesUrl: computePagesUrl(owner, repo, customDomain),
-        message: 'فرمان ساخت و انتشار روی GitHub Pages با موفقیت به GitHub Actions ارسال شد ✓',
+        message:
+          'فرمان ساخت و انتشار روی GitHub Pages با موفقیت به GitHub Actions ارسال شد ✓' +
+          (aliasRes?.message ? ` · ${aliasRes.message}` : ''),
       });
     } catch {
       res.status(500).json({
@@ -1544,12 +1760,19 @@ export function registerGithubPagesRoutes(
         signal: AbortSignal.timeout(8000),
       }).catch(() => null);
 
+      const aliasRes = await ensureGithubLowercaseAliasRepo({ owner, repo, headers }).catch(() => null);
+
       res.json({
         ok: true,
         filesUploaded: treeEntries.length,
         pagesAutoConfigured: pagesCfg.ok,
+        aliasConfigured: Boolean(aliasRes?.ok && !aliasRes?.skipped),
+        aliasUrl: aliasRes?.aliasUrl,
+        aliasError: aliasRes && !aliasRes.ok ? aliasRes.error : undefined,
         pagesUrl: computePagesUrl(owner, repo, customDomain),
-        message: `بیلد استاتیک (${treeEntries.length} فایل با مسیر نسبی ./ و اتصال خودکار API) مستقیماً روی شاخه gh-pages منتشر و تنظیمات GitHub Pages روی آن فعال شد ✓ (تا ۶۰ ثانیه سایت به‌روز می‌شود)`,
+        message:
+          `بیلد استاتیک (${treeEntries.length} فایل با مسیر نسبی ./ و اتصال خودکار API) مستقیماً روی شاخه gh-pages منتشر و تنظیمات GitHub Pages روی آن فعال شد ✓ (تا ۶۰ ثانیه سایت به‌روز می‌شود)` +
+          (aliasRes?.message ? ` · ${aliasRes.message}` : aliasRes && !aliasRes.ok && aliasRes.error ? ` · ⚠️ ${aliasRes.error}` : ''),
       });
     } catch {
       res.status(500).json({

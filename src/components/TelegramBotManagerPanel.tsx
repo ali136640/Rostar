@@ -212,28 +212,20 @@ export function TelegramBotManagerPanel({
           (prev) =>
             prev ||
             savedMenuOpenUrl ||
-            normalizeBaseUrl(st.menuOpenUrl) ||
-            savedWebAppUrl ||
-            normalizeBaseUrl(st.webAppUrl) ||
-            configuredGithubUrl ||
-            defaultOrigin
+            normalizeBaseUrl(st.menuOpenUrl)
         );
         setWebAppUrlInput(
           (prev) =>
             prev ||
             savedWebAppUrl ||
-            normalizeBaseUrl(st.webAppUrl) ||
-            configuredGithubUrl ||
-            defaultOrigin
+            normalizeBaseUrl(st.webAppUrl)
         );
         setShareBaseUrlInput(
           (prev) =>
             prev ||
             savedShareBaseUrl ||
             savedWebAppUrl ||
-            normalizeBaseUrl(st.webAppUrl) ||
-            configuredGithubUrl ||
-            defaultOrigin
+            normalizeBaseUrl(st.webAppUrl)
         );
         setAdminChatIdInput((prev) => prev || st.adminChatId || '');
         setStorageChatIdInput((prev) => prev || st.storageChatId || '');
@@ -292,11 +284,15 @@ export function TelegramBotManagerPanel({
     webAppUrlInput,
   ]);
 
-  const handleSaveMenuOpenUrlOnly = async () => {
-    const cleanUrl = normalizeBaseUrl(menuOpenUrlInput);
-    if (!cleanUrl || !cleanUrl.startsWith('https://')) {
+  const handleSaveMenuOpenUrlOnly = async (explicitEmpty = false) => {
+    const rawTrimmed = explicitEmpty ? '' : menuOpenUrlInput.trim();
+    const cleanUrl = rawTrimmed ? normalizeBaseUrl(rawTrimmed) : '';
+    if (rawTrimmed && (!cleanUrl || !cleanUrl.startsWith('https://'))) {
       setErrorMsg('لینک بخش Open تلگرام باید حتماً با https:// شروع شود.');
       return;
+    }
+    if (explicitEmpty) {
+      setMenuOpenUrlInput('');
     }
     setErrorMsg(null);
     setFeedbackMsg(null);
@@ -323,17 +319,25 @@ export function TelegramBotManagerPanel({
         const cfgJson = cfgResp ? await cfgResp.json().catch(() => null) : null;
         if (cfgJson?.status) setStatus(cfgJson.status);
       }
-      setFeedbackMsg('لینک اختصاصی دکمه Open در تلگرام به‌صورت تکی ذخیره و روی ربات اعمال شد (بدون تغییر سایر بخش‌ها) ✓');
+      setFeedbackMsg(
+        cleanUrl
+          ? 'لینک اختصاصی دکمه Open (تمام‌صفحه) در تلگرام ذخیره و اعمال شد ✓'
+          : 'لینک اختصاصی دکمه Open پاک شد ✓'
+      );
     } finally {
       setIsSavingMenuOpenUrl(false);
     }
   };
 
-  const handleSaveWebAppUrlOnly = async () => {
-    const cleanUrl = normalizeBaseUrl(webAppUrlInput);
-    if (!cleanUrl || !cleanUrl.startsWith('https://')) {
-      setErrorMsg('آدرس دکمه‌های وب‌اپ ربات باید حتماً با https:// شروع شود.');
+  const handleSaveWebAppUrlOnly = async (explicitEmpty = false) => {
+    const rawTrimmed = explicitEmpty ? '' : webAppUrlInput.trim();
+    const cleanUrl = rawTrimmed ? normalizeBaseUrl(rawTrimmed) : '';
+    if (rawTrimmed && (!cleanUrl || !cleanUrl.startsWith('https://'))) {
+      setErrorMsg('آدرس دکمه‌های وب‌اپ داخل ربات باید حتماً با https:// شروع شود.');
       return;
+    }
+    if (explicitEmpty) {
+      setWebAppUrlInput('');
     }
     setErrorMsg(null);
     setFeedbackMsg(null);
@@ -360,17 +364,25 @@ export function TelegramBotManagerPanel({
         const cfgJson = cfgResp ? await cfgResp.json().catch(() => null) : null;
         if (cfgJson?.status) setStatus(cfgJson.status);
       }
-      setFeedbackMsg('لینک دکمه‌های باز کردن وب‌اپ درون پیام‌های ربات به‌صورت مجزا ثبت شد ✓');
+      setFeedbackMsg(
+        cleanUrl
+          ? 'لینک دکمه‌های ورود درون بخش ربات (صفحه کوچک موبایل) ثبت شد ✓'
+          : 'لینک ورود درون پیام‌های ربات پاک شد ✓'
+      );
     } finally {
       setIsSavingWebAppUrl(false);
     }
   };
 
-  const handleSaveShareBaseUrlOnly = async () => {
-    const cleanUrl = normalizeBaseUrl(shareBaseUrlInput);
-    if (!cleanUrl || !cleanUrl.startsWith('https://')) {
+  const handleSaveShareBaseUrlOnly = async (explicitEmpty = false) => {
+    const rawTrimmed = explicitEmpty ? '' : shareBaseUrlInput.trim();
+    const cleanUrl = rawTrimmed ? normalizeBaseUrl(rawTrimmed) : '';
+    if (rawTrimmed && (!cleanUrl || !cleanUrl.startsWith('https://'))) {
       setErrorMsg('آدرس پایه لینک‌های کانال و استوری باید حتماً با https:// شروع شود.');
       return;
+    }
+    if (explicitEmpty) {
+      setShareBaseUrlInput('');
     }
     setErrorMsg(null);
     setFeedbackMsg(null);
@@ -382,7 +394,11 @@ export function TelegramBotManagerPanel({
         return;
       }
       onBotSettingsUpdated?.({ telegramShareBaseUrl: cleanUrl });
-      setFeedbackMsg('آدرس پایه اشتراک‌گذاری کانال و استوری به‌صورت مستقل ذخیره شد ✓');
+      setFeedbackMsg(
+        cleanUrl
+          ? 'آدرس پایه اشتراک‌گذاری کانال و استوری به‌صورت مستقل ذخیره شد ✓'
+          : 'آدرس پایه اشتراک‌گذاری پاک شد ✓'
+      );
     } finally {
       setIsSavingShareBaseUrl(false);
     }
@@ -538,22 +554,21 @@ export function TelegramBotManagerPanel({
     setIsSubmitting(true);
 
     try {
-      const botWebUrl = normalizeBaseUrl(webAppUrlInput || defaultOrigin);
+      const botWebUrl = normalizeBaseUrl(webAppUrlInput);
       const menuOpenTargetUrl = normalizeBaseUrl(menuOpenUrlInput);
       const { adminPassword: _pw, ...safeSettings } = settings;
       const mergedSettings = {
         ...safeSettings,
-        ...(botWebUrl ? { telegramWebAppUrl: botWebUrl } : {}),
-        ...(menuOpenTargetUrl ? { telegramMenuOpenUrl: menuOpenTargetUrl } : {}),
+        telegramWebAppUrl: botWebUrl,
+        telegramMenuOpenUrl: menuOpenTargetUrl,
       };
 
-      const settingsPatch: Partial<WorkshopStoreSettings> = {};
-      if (botWebUrl) settingsPatch.telegramWebAppUrl = botWebUrl;
-      if (menuOpenTargetUrl) settingsPatch.telegramMenuOpenUrl = menuOpenTargetUrl;
-      if (Object.keys(settingsPatch).length > 0) {
-        await saveStoreSettings(settingsPatch, { syncNow: false });
-        onBotSettingsUpdated?.(settingsPatch);
-      }
+      const settingsPatch: Partial<WorkshopStoreSettings> = {
+        telegramWebAppUrl: botWebUrl,
+        telegramMenuOpenUrl: menuOpenTargetUrl,
+      };
+      await saveStoreSettings(settingsPatch, { syncNow: false });
+      onBotSettingsUpdated?.(settingsPatch);
 
       await fetch(resolveApiUrl('/api/telegram/sync-state'), {
         method: 'POST',
@@ -571,7 +586,7 @@ export function TelegramBotManagerPanel({
         body: JSON.stringify({
           botToken: botTokenInput.trim() || undefined,
           webAppUrl: botWebUrl,
-          menuOpenUrl: menuOpenTargetUrl || undefined,
+          menuOpenUrl: menuOpenTargetUrl,
           mode: modeInput,
           adminChatId: adminChatIdInput.trim(),
           storageChatId: storageChatIdInput.trim(),
@@ -612,7 +627,7 @@ export function TelegramBotManagerPanel({
           headers: getAdminAuthHeaders(),
           body: JSON.stringify({
             adminChatId: adminChatIdInput.trim(),
-            webAppUrl: (webAppUrlInput || defaultOrigin).trim(),
+            webAppUrl: normalizeBaseUrl(webAppUrlInput),
             mode: modeInput,
             enabled: true,
           }),
@@ -686,7 +701,7 @@ export function TelegramBotManagerPanel({
 
   const workshopDisplayName = settings.storeName || settings.workshopName || 'فروشگاه روستار';
   const effectiveBotWebAppBase = normalizeBaseUrl(
-    webAppUrlInput || savedWebAppUrl || status?.webAppUrl || configuredGithubUrl || defaultOrigin
+    webAppUrlInput || savedWebAppUrl || status?.webAppUrl
   );
   const effectiveMenuOpenBase = normalizeBaseUrl(
     menuOpenUrlInput || savedMenuOpenUrl || status?.menuOpenUrl || effectiveBotWebAppBase
@@ -942,8 +957,8 @@ export function TelegramBotManagerPanel({
         <div className="p-4 rounded-2xl bg-indigo-50/75 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-800/70 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="font-extrabold text-indigo-950 dark:text-indigo-100 text-xs flex items-center gap-1">
-              <span>🔵 تنظیم تکی لینک دکمه Open در تلگرام (فقط برای دکمه Open کنار کادر چت؛ غیرمشترک با سایر بخش‌ها)</span>
-              <FieldHelpTooltip text="این آدرس فقط روی دکمه آبی Open کنار کادر تایپ ربات تلگرام ست می‌شود و مستقل از سایر لینک‌ها است." />
+              <span>🔵 لینک دکمه Open کنار کادر چت (فقط دکمه Open تمام‌صفحه باز می‌شود)</span>
+              <FieldHelpTooltip text="این آدرس فقط از همین پنل مدیر تنظیم می‌شود و منحصراً برای دکمه آبی Open است که در تلگرام به‌صورت تمام‌صفحه (Fullscreen) باز می‌شود." />
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
               {defaultOrigin && (
@@ -964,10 +979,20 @@ export function TelegramBotManagerPanel({
                   🐙 آدرس GitHub Pages
                 </button>
               )}
+              {(menuOpenUrlInput || savedMenuOpenUrl) && (
+                <button
+                  type="button"
+                  disabled={isSavingMenuOpenUrl}
+                  onClick={() => void handleSaveMenuOpenUrlOnly(true)}
+                  className="px-2.5 py-1 rounded-lg bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 text-stone-700 dark:text-stone-200 font-bold text-[10.5px]"
+                >
+                  🧹 پاک کردن
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isSavingMenuOpenUrl}
-                onClick={() => void handleSaveMenuOpenUrlOnly()}
+                onClick={() => void handleSaveMenuOpenUrlOnly(false)}
                 className="px-3 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 text-white font-bold text-[10.5px]"
               >
                 {isSavingMenuOpenUrl ? 'در حال ثبت...' : '💾 ثبت تکی لینک Open'}
@@ -980,11 +1005,11 @@ export function TelegramBotManagerPanel({
             dir="ltr"
             value={menuOpenUrlInput}
             onChange={(e) => setMenuOpenUrlInput(e.target.value)}
-            placeholder="https://example.com/rostar — فقط برای دکمه Open منوی ربات تلگرام"
+            placeholder="https://ali136640.github.io/Rostar — فقط برای دکمه Open (تمام‌صفحه)"
             className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-300 dark:border-indigo-700 font-mono text-xs text-left leading-relaxed break-all resize-y"
           />
           <p className="text-[11px] text-indigo-900/80 dark:text-indigo-300/80 leading-relaxed">
-            این لینک منحصراً برای دکمه آبی‌رنگ <b>Open / فروشگاه</b> پایین چت ربات در تلگرام ثبت می‌شود و به لینک سایر بخش‌ها، دکمه‌ها یا کانال‌ها تغییر نمی‌دهد.
+            تنها ورود تمام‌صفحه (Fullscreen) از طریق دکمه <b>Open / فروشگاه</b> پایین چت است و این لینک فقط از همین بخش پنل مدیر قابل تنظیم می‌باشد (هر دو آدرس <code>/Rostar/</code> و <code>/rostar/</code> پشتیبانی می‌شوند).
           </p>
         </div>
 
@@ -992,8 +1017,8 @@ export function TelegramBotManagerPanel({
         <div className="p-4 rounded-2xl bg-sky-50/70 dark:bg-sky-950/25 border border-sky-200 dark:border-sky-800/70 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label className="font-extrabold text-sky-950 dark:text-sky-100 text-xs flex items-center gap-1">
-              <span>🌐 لینک اختصاصی دکمه‌های باز کردن وب‌اپ درون پیام‌های ربات (مجزا از دکمه Open)</span>
-              <FieldHelpTooltip text="دکمه‌های شیشه‌ای باز کردن فروشگاه یا سبد خرید داخل پیام‌های ربات به این آدرس باز می‌شوند." />
+              <span>📱 لینک دکمه‌های ورود درون بخش ربات (همیشه در صفحه کوچک موبایل باز می‌شود)</span>
+              <FieldHelpTooltip text="دکمه‌های شیشه‌ای باز کردن فروشگاه یا بخش‌ها داخل پیام‌های ربات فقط در نمای صفحه کوچک موبایل (Compact Sheet) باز می‌شوند و آدرس آن منحصراً از همین پنل مدیر تنظیم می‌شود." />
             </label>
             <div className="flex flex-wrap items-center gap-1.5">
               {defaultOrigin && (
@@ -1014,10 +1039,20 @@ export function TelegramBotManagerPanel({
                   🐙 آدرس GitHub Pages
                 </button>
               )}
+              {(webAppUrlInput || savedWebAppUrl) && (
+                <button
+                  type="button"
+                  disabled={isSavingWebAppUrl}
+                  onClick={() => void handleSaveWebAppUrlOnly(true)}
+                  className="px-2.5 py-1 rounded-lg bg-stone-200 dark:bg-stone-800 hover:bg-stone-300 text-stone-700 dark:text-stone-200 font-bold text-[10.5px]"
+                >
+                  🧹 پاک کردن
+                </button>
+              )}
               <button
                 type="button"
                 disabled={isSavingWebAppUrl}
-                onClick={() => void handleSaveWebAppUrlOnly()}
+                onClick={() => void handleSaveWebAppUrlOnly(false)}
                 className="px-3 py-1 rounded-lg bg-sky-700 hover:bg-sky-800 disabled:opacity-60 text-white font-bold text-[10.5px]"
               >
                 {isSavingWebAppUrl ? 'در حال ثبت...' : '💾 ثبت لینک وب‌اپ پیام‌ها'}
@@ -1030,11 +1065,11 @@ export function TelegramBotManagerPanel({
             dir="ltr"
             value={webAppUrlInput}
             onChange={(e) => setWebAppUrlInput(e.target.value)}
-            placeholder="https://ali136640.github.io/rostar — فقط برای دکمه‌های شیشه‌ای وب‌اپ درون پیام‌ها"
+            placeholder="https://ali136640.github.io/Rostar — فقط برای دکمه‌های داخل بخش ربات (صفحه کوچک موبایل)"
             className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-sky-300 dark:border-sky-700 font-mono text-xs text-left leading-relaxed break-all resize-y"
           />
           <p className="text-[11px] text-sky-900/80 dark:text-sky-300/80 leading-relaxed">
-            فقط برای دکمه‌های وب‌اپ پیش‌فرض داخل پیام‌های ربات استفاده می‌شود و با دکمه <b>Open</b> یا لینک‌های کانال/استوری مشترک نیست.
+            همه دکمه‌های شیشه‌ای داخل چت ربات فقط در <b>صفحه کوچک موبایل</b> باز می‌شوند و هیچ لینک خودکاری بدون ثبت مدیر جایگزین نمی‌شود.
           </p>
         </div>
 
@@ -1445,11 +1480,11 @@ export function TelegramBotManagerPanel({
                   </div>
                 </div>
 
-                <div className="space-y-2">
+                    <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <label className="font-bold text-stone-800 dark:text-stone-200 flex items-center gap-1">
-                      <span>آدرس مقصد دکمه آبی فروشگاه (HTTPS):</span>
-                      <FieldHelpTooltip text="کاربر در چت تلگرام با لمس دکمه آبی فروشگاه مستقیماً به این آدرس هدایت می‌شود." />
+                      <span>آدرس مقصد دکمه آبی فروشگاه (فقط دکمه Open تمام‌صفحه):</span>
+                      <FieldHelpTooltip text="کاربر در چت تلگرام با لمس دکمه آبی فروشگاه (Open) به این آدرس به‌صورت تمام‌صفحه هدایت می‌شود." />
                     </label>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {defaultOrigin && (
@@ -1477,16 +1512,26 @@ export function TelegramBotManagerPanel({
                     dir="ltr"
                     value={menuOpenUrlInput}
                     onChange={(e) => setMenuOpenUrlInput(e.target.value)}
-                    placeholder="https://ali136640.github.io/rostar"
+                    placeholder="https://ali136640.github.io/Rostar"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-300 dark:border-indigo-700 font-mono text-xs text-left"
                   />
                 </div>
 
-                <div className="flex justify-end">
+                <div className="flex justify-end gap-2">
+                  {(menuOpenUrlInput || savedMenuOpenUrl) && (
+                    <button
+                      type="button"
+                      disabled={isSavingMenuOpenUrl}
+                      onClick={() => void handleSaveMenuOpenUrlOnly(true)}
+                      className="px-3 py-2 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-200 font-bold text-xs"
+                    >
+                      🧹 پاک کردن
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={isSavingMenuOpenUrl}
-                    onClick={() => void handleSaveMenuOpenUrlOnly()}
+                    onClick={() => void handleSaveMenuOpenUrlOnly(false)}
                     className="px-4 py-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 disabled:opacity-60 text-white font-bold text-xs"
                   >
                     {isSavingMenuOpenUrl ? 'در حال ثبت...' : '💾 ثبت تکی لینک دکمه فروشگاه (Open)'}
@@ -1646,7 +1691,7 @@ export function TelegramBotManagerPanel({
                           <button
                             type="button"
                             disabled={isSavingWebAppUrl}
-                            onClick={() => void handleSaveWebAppUrlOnly()}
+                            onClick={() => void handleSaveWebAppUrlOnly(false)}
                             className="px-2.5 py-0.5 rounded-md bg-sky-700 text-white text-[10px] font-bold"
                           >
                             {isSavingWebAppUrl ? '...' : 'ثبت مجزا'}
@@ -1658,7 +1703,7 @@ export function TelegramBotManagerPanel({
                         dir="ltr"
                         value={webAppUrlInput}
                         onChange={(e) => setWebAppUrlInput(e.target.value)}
-                        placeholder="https://ali136640.github.io/rostar"
+                        placeholder="https://ali136640.github.io/Rostar"
                         className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-sky-300 dark:border-sky-700 font-mono text-[11px] text-left"
                       />
                     </div>
@@ -1988,7 +2033,7 @@ export function TelegramBotManagerPanel({
                         <button
                           type="button"
                           disabled={isSavingShareBaseUrl}
-                          onClick={() => void handleSaveShareBaseUrlOnly()}
+                          onClick={() => void handleSaveShareBaseUrlOnly(false)}
                           className="px-2.5 py-0.5 rounded-md bg-emerald-800 text-white text-[10px] font-bold"
                         >
                           {isSavingShareBaseUrl ? '...' : '💾 ثبت پایه'}
@@ -2000,7 +2045,7 @@ export function TelegramBotManagerPanel({
                       dir="ltr"
                       value={shareBaseUrlInput}
                       onChange={(e) => setShareBaseUrlInput(e.target.value)}
-                      placeholder="https://ali136640.github.io/rostar"
+                      placeholder="https://ali136640.github.io/Rostar"
                       className="w-full px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-emerald-300 dark:border-emerald-700 font-mono text-[11px] text-left"
                     />
                   </div>

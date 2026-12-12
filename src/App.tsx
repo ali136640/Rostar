@@ -1049,7 +1049,7 @@ export default function App() {
                   </span>
                   {isTelegramMiniApp && (
                     <span className="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-bold whitespace-nowrap shrink-0">
-                      {isMiniSheetMode ? '📱 صفحه سریع ربات' : '✈️ مینی‌اپ تمام‌صفحه'}
+                      {isMiniSheetMode ? '📱 ورود از ربات (صفحه کوچک)' : '✈️ دکمه Open (تمام‌صفحه)'}
                     </span>
                   )}
                 </div>
@@ -1242,7 +1242,13 @@ export default function App() {
               </div>
             </>
           ) : (
-            <div className="w-full flex-1 flex flex-col">
+            <div
+              className={
+                insideTelegramMiniApp && isMiniSheetMode
+                  ? 'w-full max-w-[460px] mx-auto flex-1 flex flex-col'
+                  : 'w-full flex-1 flex flex-col'
+              }
+            >
               <CustomerMobileApp
                 currentVermiPricePerKg={currentVermiPricePerKg}
                 currentUser={currentUser}

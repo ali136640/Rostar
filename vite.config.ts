@@ -15,7 +15,7 @@ import {
 } from './src/data/seoCatalogMeta.ts';
 import { buildWebManifestObject, resolveBrandingMetadata } from './server/brandingAssets.ts';
 
-const SITE_CANONICAL_BASE = 'https://ali136640.github.io/rostar';
+const SITE_CANONICAL_BASE = 'https://ali136640.github.io/Rostar';
 
 function escapeHtmlAttr(raw: string): string {
   return String(raw || '')

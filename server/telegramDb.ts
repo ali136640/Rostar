@@ -603,7 +603,7 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
   }
 
   if (typeof next.githubRepo === 'string' && next.githubRepo.trim().toLowerCase() === 'fertilierstore') {
-    next.githubRepo = 'rostar';
+    next.githubRepo = 'Rostar';
   }
   if (typeof next.telegramBotUsername === 'string' && next.telegramBotUsername.replace(/^@+/, '').trim().toLowerCase() === 'fertilierstorebot') {
     next.telegramBotUsername = 'rostarbot';
@@ -3363,8 +3363,8 @@ export class TelegramCloudDatabaseService {
 
   public setWebAppUrlInSettings(webAppUrl: string): void {
     const trimmed = String(webAppUrl || '').trim().replace(/\/+$/, '');
-    if (!trimmed || isDeadLegacyAiStudioUrl(trimmed)) return;
-    if (this.snapshot.settings.telegramWebAppUrl === trimmed) return;
+    if (trimmed && isDeadLegacyAiStudioUrl(trimmed)) return;
+    if ((this.snapshot.settings.telegramWebAppUrl || '') === trimmed) return;
     this.snapshot.settings = sanitizeSettingsUrls({
       ...this.snapshot.settings,
       telegramWebAppUrl: trimmed,

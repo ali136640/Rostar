@@ -462,9 +462,21 @@ export function isTelegramMiniSheetMode(): boolean {
   if (typeof window === 'undefined') return false;
   try {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('view') === 'mini') return true;
-    const startParam = getTelegramWebApp()?.initDataUnsafe?.start_param || '';
+    const viewParam = (params.get('view') || '').trim().toLowerCase();
+    if (viewParam === 'mini') return true;
+    const startParam = (getTelegramWebApp()?.initDataUnsafe?.start_param || '').trim().toLowerCase();
     if (startParam === 'mini' || startParam.startsWith('mini_')) return true;
+
+    const tg = getTelegramWebApp();
+    const hasTgContext = Boolean(
+      (tg && (tg.initData || tg.initDataUnsafe?.user)) ||
+      params.get('tg_uid') ||
+      params.get('tg_phone')
+    );
+    // Only the Menu "Open" button sets ?view=fullscreen; every other entry inside Telegram stays a compact mobile sheet
+    if (hasTgContext && viewParam !== 'fullscreen') {
+      return true;
+    }
   } catch {
     // ignore URL parse issues
   }
@@ -505,6 +517,12 @@ export function requestTelegramViewportExpand(allowFullscreen = true): void {
   if (!tg) return;
   try {
     tg.ready();
+    if (!allowFullscreen) {
+      if (typeof tg.exitFullscreen === 'function' && tg.isFullscreen) {
+        tg.exitFullscreen();
+      }
+      return;
+    }
     tg.expand();
     if (typeof tg.disableVerticalSwipes === 'function') {
       if (!tg.isVersionAtLeast || tg.isVersionAtLeast('7.7')) {
@@ -512,7 +530,6 @@ export function requestTelegramViewportExpand(allowFullscreen = true): void {
       }
     }
     if (
-      allowFullscreen &&
       typeof tg.requestFullscreen === 'function' &&
       (!tg.isVersionAtLeast || tg.isVersionAtLeast('8.0')) &&
       !tg.isFullscreen
@@ -530,22 +547,24 @@ export function initTelegramMiniApp(): boolean {
     const useFullscreen = !isTelegramMiniSheetMode();
     requestTelegramViewportExpand(useFullscreen);
 
-    // Retry expansion shortly after Telegram WebView finishes layout transitions
-    for (const delay of [80, 280, 750]) {
-      setTimeout(() => requestTelegramViewportExpand(false), delay);
-    }
+    if (useFullscreen) {
+      // Retry fullscreen/expand shortly after Telegram WebView finishes layout transitions ONLY for Open button
+      for (const delay of [80, 280, 750]) {
+        setTimeout(() => requestTelegramViewportExpand(true), delay);
+      }
 
-    if (!tgViewportBound && typeof tg.onEvent === 'function') {
-      tgViewportBound = true;
-      tg.onEvent('viewportChanged', () => {
-        try {
-          if (!tg.isExpanded) {
-            tg.expand();
+      if (!tgViewportBound && typeof tg.onEvent === 'function') {
+        tgViewportBound = true;
+        tg.onEvent('viewportChanged', () => {
+          try {
+            if (!isTelegramMiniSheetMode() && !tg.isExpanded) {
+              tg.expand();
+            }
+          } catch {
+            // ignore
           }
-        } catch {
-          // ignore
-        }
-      });
+        });
+      }
     }
   }
 

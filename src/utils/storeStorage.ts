@@ -677,11 +677,20 @@ async function hydrateFromPublicGithubLiveDb(
   const currentSettings = loadStoreSettings();
   const locRepo = resolveGithubOwnerRepoFromLocation();
   const owner = currentSettings.githubOwner || locRepo?.owner || 'ali136640';
-  const repo = currentSettings.githubRepo || locRepo?.repo || 'rostar';
+  const repo = currentSettings.githubRepo || locRepo?.repo || 'Rostar';
+  const altRepo =
+    repo.toLowerCase() === 'rostar' && repo !== 'Rostar'
+      ? 'Rostar'
+      : repo === 'Rostar'
+        ? 'rostar'
+        : '';
 
   const candidates = [
     `./live-db.json?_t=${Date.now()}`,
     `https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/gh-pages/live-db.json?_t=${Date.now()}`,
+    ...(altRepo
+      ? [`https://raw.githubusercontent.com/${encodeURIComponent(owner)}/${encodeURIComponent(altRepo)}/gh-pages/live-db.json?_t=${Date.now()}`]
+      : []),
   ];
 
   for (const feedUrl of candidates) {

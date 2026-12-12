@@ -105,7 +105,7 @@ export function buildDefaultBotDeepLinks(botUsername?: string, baseUrl?: string)
   return [
     {
       id: 'dl-bot-home',
-      label: '🏠 باز کردن ربات و فروشگاه اصلی (Open تمام‌صفحه)',
+      label: '🏠 ورود به فروشگاه اصلی در ربات (صفحه کوچک موبایل)',
       tab: 'catalog',
       customUrl: botUsername ? `https://t.me/${botUsername}` : cleanBase,
       enabled: true,

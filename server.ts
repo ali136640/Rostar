@@ -5171,6 +5171,14 @@ async function startServer() {
   let viteInitError: Error | null = null;
   let viteInitPromise: Promise<void> | null = null;
 
+  app.use((req, _res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && /^\/rostar(\/.*)?$/i.test(req.path)) {
+      const stripped = req.url.replace(/^\/rostar(?=\/|\?|$)/i, '') || '/';
+      req.url = stripped.startsWith('/') ? stripped : `/${stripped}`;
+    }
+    next();
+  });
+
   if (!isProd) {
     process.env.DISABLE_HMR = 'true';
     viteInitPromise = (async () => {
