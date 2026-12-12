@@ -179,7 +179,29 @@ export function TelegramBotManagerPanel({
       })
     : '';
 
-  const savedMenuOpenUrl = normalizeBaseUrl(settings.telegramMenuOpenUrl);
+  const normalizeMenuOpenUrl = (raw?: string | null): string => {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    if (/^https?:\/\/ali136640\.github\.io\/(?:fertilierstore|rostar)\/?$/i.test(trimmed)) {
+      return 'https://ali136640.github.io/Rostar/';
+    }
+    if (!/^https?:\/\//i.test(trimmed)) return '';
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.hostname.endsWith('.github.io')) {
+        const cleanPath = parsed.pathname.replace(/\/+$/, '');
+        if (cleanPath && !cleanPath.includes('.')) {
+          parsed.pathname = `${cleanPath}/`;
+          return parsed.toString();
+        }
+      }
+      return trimmed;
+    } catch {
+      return '';
+    }
+  };
+
+  const savedMenuOpenUrl = normalizeMenuOpenUrl(settings.telegramMenuOpenUrl);
   const savedWebAppUrl = normalizeBaseUrl(settings.telegramWebAppUrl);
   const savedShareBaseUrl = normalizeBaseUrl(settings.telegramShareBaseUrl);
 
@@ -212,7 +234,7 @@ export function TelegramBotManagerPanel({
           (prev) =>
             prev ||
             savedMenuOpenUrl ||
-            normalizeBaseUrl(st.menuOpenUrl)
+            normalizeMenuOpenUrl(st.menuOpenUrl)
         );
         setWebAppUrlInput(
           (prev) =>
@@ -286,7 +308,7 @@ export function TelegramBotManagerPanel({
 
   const handleSaveMenuOpenUrlOnly = async (explicitEmpty = false) => {
     const rawTrimmed = explicitEmpty ? '' : menuOpenUrlInput.trim();
-    const cleanUrl = rawTrimmed ? normalizeBaseUrl(rawTrimmed) : '';
+    const cleanUrl = rawTrimmed ? normalizeMenuOpenUrl(rawTrimmed) : '';
     if (rawTrimmed && (!cleanUrl || !cleanUrl.startsWith('https://'))) {
       setErrorMsg('لینک بخش Open تلگرام باید حتماً با https:// شروع شود.');
       return;
@@ -555,7 +577,7 @@ export function TelegramBotManagerPanel({
 
     try {
       const botWebUrl = normalizeBaseUrl(webAppUrlInput);
-      const menuOpenTargetUrl = normalizeBaseUrl(menuOpenUrlInput);
+      const menuOpenTargetUrl = normalizeMenuOpenUrl(menuOpenUrlInput);
       const { adminPassword: _pw, ...safeSettings } = settings;
       const mergedSettings = {
         ...safeSettings,
@@ -703,7 +725,7 @@ export function TelegramBotManagerPanel({
   const effectiveBotWebAppBase = normalizeBaseUrl(
     webAppUrlInput || savedWebAppUrl || status?.webAppUrl
   );
-  const effectiveMenuOpenBase = normalizeBaseUrl(
+  const effectiveMenuOpenBase = normalizeMenuOpenUrl(
     menuOpenUrlInput || savedMenuOpenUrl || status?.menuOpenUrl || effectiveBotWebAppBase
   );
   const effectiveShareBaseUrl = normalizeBaseUrl(
@@ -1005,7 +1027,7 @@ export function TelegramBotManagerPanel({
             dir="ltr"
             value={menuOpenUrlInput}
             onChange={(e) => setMenuOpenUrlInput(e.target.value)}
-            placeholder="https://ali136640.github.io/Rostar — فقط برای دکمه Open (تمام‌صفحه)"
+            placeholder="https://ali136640.github.io/Rostar/ — فقط برای دکمه Open (تمام‌صفحه)"
             className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-300 dark:border-indigo-700 font-mono text-xs text-left leading-relaxed break-all resize-y"
           />
           <p className="text-[11px] text-indigo-900/80 dark:text-indigo-300/80 leading-relaxed">
@@ -1512,7 +1534,7 @@ export function TelegramBotManagerPanel({
                     dir="ltr"
                     value={menuOpenUrlInput}
                     onChange={(e) => setMenuOpenUrlInput(e.target.value)}
-                    placeholder="https://ali136640.github.io/Rostar"
+                    placeholder="https://ali136640.github.io/Rostar/"
                     className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-indigo-300 dark:border-indigo-700 font-mono text-xs text-left"
                   />
                 </div>

@@ -782,6 +782,27 @@ export const LegalTrustViews: React.FC<{
                     {toFa(supportPhone)}
                   </span>
                 </a>
+                {(storeSettings.workshopConsultants || [])
+                  .filter((c) => c && c.isActive !== false && (c.name.trim() || c.phone.trim()))
+                  .map((cons) => (
+                    <a
+                      key={cons.id}
+                      href={`tel:${cons.phone.replace(/[^0-9+]/g, '') || '09151182490'}`}
+                      className="flex items-center gap-2.5 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 font-bold text-stone-800 dark:text-stone-200"
+                    >
+                      <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
+                      <div className="min-w-0">
+                        <div>{cons.name}</div>
+                        <div className="text-[10.5px] font-normal text-stone-500 dark:text-stone-400">
+                          {cons.roleTitle}
+                          {cons.specialty ? ` · ${cons.specialty}` : ''}
+                        </div>
+                      </div>
+                      <span dir="ltr" className="mr-auto font-black font-mono">
+                        {toFa(cons.phone)}
+                      </span>
+                    </a>
+                  ))}
                 <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70">
                   <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>

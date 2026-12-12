@@ -806,7 +806,17 @@ export function CustomerMobileApp({
   const [dismissedCatalogUpgrade, setDismissedCatalogUpgrade] = useState<Record<string, string>>({});
   const [dismissedCartUpgrade, setDismissedCartUpgrade] = useState<Record<string, number>>({});
   const [compareProductIds, setCompareProductIds] = useState<string[]>([]);
+  const [isCompareDrawerOpen, setIsCompareDrawerOpen] = useState<boolean>(false);
+  const [isConsultantsModalOpen, setIsConsultantsModalOpen] = useState<boolean>(false);
   const compareSectionRef = useRef<HTMLElement | null>(null);
+
+  const activeWorkshopConsultants = useMemo(
+    () =>
+      (storeSettings.workshopConsultants || []).filter(
+        (c) => c && c.isActive !== false && (c.name.trim() || c.phone.trim())
+      ),
+    [storeSettings.workshopConsultants]
+  );
 
   const toggleCompareProduct = (productId: string) => {
     setCompareProductIds((prev) => {
@@ -3119,13 +3129,24 @@ export function CustomerMobileApp({
                   <span>🌤️</span>
                   <span>هواشناسی آنلاین</span>
                 </button>
-                <a
-                  href={`tel:${normalizeDigits(storeSettings.agronomistPhone || storeSettings.supportPhone).replace(/[^\d+]/g, '') || '09151182490'}`}
-                  className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
-                >
-                  <span>📞</span>
-                  <span>مشاوره</span>
-                </a>
+                {activeWorkshopConsultants.length > 0 ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsConsultantsModalOpen(true)}
+                    className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>📞</span>
+                    <span>مشاوره ({(activeWorkshopConsultants.length + 1).toLocaleString('fa-IR')})</span>
+                  </button>
+                ) : (
+                  <a
+                    href={`tel:${normalizeDigits(storeSettings.agronomistPhone || storeSettings.supportPhone).replace(/[^\d+]/g, '') || '09151182490'}`}
+                    className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+                  >
+                    <span>📞</span>
+                    <span>مشاوره</span>
+                  </a>
+                )}
               </div>
             </div>
 
@@ -3201,11 +3222,14 @@ export function CustomerMobileApp({
 
                   <button
                     type="button"
-                    onClick={() =>
-                      compareSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                    }
+                    onClick={() => {
+                      setIsCompareDrawerOpen(true);
+                      setTimeout(() => {
+                        compareSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 40);
+                    }}
                     className={`min-h-[34px] px-2.5 py-1 rounded-xl border font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 ${
-                      compareProductIds.length > 0
+                      compareProductIds.length > 0 || isCompareDrawerOpen
                         ? 'bg-emerald-800 border-emerald-800 text-white'
                         : 'bg-stone-50 dark:bg-stone-800/70 border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 hover:border-emerald-500'
                     }`}
@@ -3948,6 +3972,8 @@ export function CustomerMobileApp({
               showStockCount={showStockCount}
               storeName={activeStoreName}
               isMobilePreview={isMobilePreview}
+              isOpen={isCompareDrawerOpen}
+              onToggleOpen={setIsCompareDrawerOpen}
             />
           </>
         )}
@@ -4171,6 +4197,24 @@ export function CustomerMobileApp({
                         </a>
                       </div>
                     </div>
+
+                    {activeWorkshopConsultants.map((cons) => (
+                      <div key={cons.id} className="flex items-start gap-2">
+                        <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
+                        <div>
+                          <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
+                            {cons.name} ({cons.roleTitle || 'مشاور کارگاه'}):
+                          </div>
+                          <a
+                            href={`tel:${normalizeDigits(cons.phone).replace(/[^\d+]/g, '')}`}
+                            dir="ltr"
+                            className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
+                          >
+                            {cons.phone}
+                          </a>
+                        </div>
+                      </div>
+                    ))}
 
                     <div className="flex items-start gap-2">
                       <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
@@ -7682,6 +7726,53 @@ export function CustomerMobileApp({
                 </div>
               )}
 
+              {(activeWorkshopConsultants.length > 0 || isAdminLiveEditActive) && (
+                <div className="pt-2.5 mt-1 border-t border-stone-200 dark:border-stone-800 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold text-emerald-900 dark:text-emerald-300">
+                      مشاوران تخصصی کارگاه ({activeWorkshopConsultants.length.toLocaleString('fa-IR')})
+                    </span>
+                    {isAdminLiveEditActive && (
+                      <button
+                        type="button"
+                        onClick={() => setAdminEditTarget({ section: 'profile_workshop_section' })}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold cursor-pointer"
+                      >
+                        + افزودن مشاور جدید
+                      </button>
+                    )}
+                  </div>
+                  {activeWorkshopConsultants.map((cons) => (
+                    <div
+                      key={cons.id}
+                      className="p-2.5 rounded-xl bg-white dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="font-bold text-stone-800 dark:text-stone-100 truncate">
+                          {cons.name} · <span className="text-emerald-700 dark:text-emerald-400 font-semibold">{cons.roleTitle}</span>
+                        </div>
+                        {(cons.specialty || cons.workingHours) && (
+                          <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                            {[cons.specialty, cons.workingHours].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                        <div className="font-mono text-[10.5px] font-bold text-stone-700 dark:text-stone-300" dir="ltr">
+                          {cons.phone}
+                        </div>
+                      </div>
+                      {cons.phone && (
+                        <a
+                          href={`tel:${normalizeDigits(cons.phone).replace(/[^\d+]/g, '')}`}
+                          className="px-3 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold shrink-0"
+                        >
+                          تماس با مشاور
+                        </a>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {(() => {
                 const resolvedBotUser = (
                   liveBotUsername ||
@@ -9253,6 +9344,87 @@ export function CustomerMobileApp({
           }, 4000);
         }}
       />
+
+      {isConsultantsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-stone-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-3"
+          onClick={() => setIsConsultantsModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl p-4 sm:p-5 space-y-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-stone-200 dark:border-stone-800">
+              <div>
+                <h3 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">
+                  مشاوران تخصصی کارگاه {activeStoreName}
+                </h3>
+                <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                  برای ارتباط مستقیم و مشاوره رایگان با کارشناس موردنظر تماس بگیرید
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsConsultantsModalOpen(false)}
+                className="w-8 h-8 rounded-xl bg-stone-100 dark:bg-stone-800 text-stone-500 hover:text-stone-900 flex items-center justify-center cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+              <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <div className="font-extrabold text-stone-900 dark:text-stone-100">
+                    {storeSettings.agronomistName || `کارشناس ارشد ${activeStoreName}`}
+                  </div>
+                  <div className="text-[10.5px] text-emerald-800 dark:text-emerald-300">
+                    {storeSettings.agronomistTitle || 'مشاور ارشد باغبانی و تغذیه خاک'}
+                  </div>
+                  <div className="font-mono text-[10.5px] text-stone-600 dark:text-stone-300 mt-0.5" dir="ltr">
+                    {storeSettings.agronomistPhone || storeSettings.supportPhone}
+                  </div>
+                </div>
+                <a
+                  href={`tel:${normalizeDigits(storeSettings.agronomistPhone || storeSettings.supportPhone).replace(/[^\d+]/g, '') || '09151182490'}`}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[11px] shrink-0"
+                >
+                  تماس
+                </a>
+              </div>
+
+              {activeWorkshopConsultants.map((cons) => (
+                <div
+                  key={cons.id}
+                  className="p-3 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <div className="font-extrabold text-stone-900 dark:text-stone-100">{cons.name}</div>
+                    <div className="text-[10.5px] text-emerald-700 dark:text-emerald-400">
+                      {cons.roleTitle}
+                      {cons.specialty ? ` · ${cons.specialty}` : ''}
+                    </div>
+                    {cons.workingHours && (
+                      <div className="text-[10px] text-stone-500 dark:text-stone-400">{cons.workingHours}</div>
+                    )}
+                    <div className="font-mono text-[10.5px] text-stone-600 dark:text-stone-300 mt-0.5" dir="ltr">
+                      {cons.phone}
+                    </div>
+                  </div>
+                  {cons.phone && (
+                    <a
+                      href={`tel:${normalizeDigits(cons.phone).replace(/[^\d+]/g, '')}`}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-white font-bold text-[11px] shrink-0"
+                    >
+                      تماس
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

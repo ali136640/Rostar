@@ -14,6 +14,7 @@ import {
   LoyaltyClubTier,
   CustomerReviewItem,
   CustomerQuestionItem,
+  WorkshopConsultantItem,
 } from '../types/storefront';
 import { formatWorkingHoursFa } from './formatFa';
 import { notifyServerTelegramOrderStatus } from './telegramWebApp';
@@ -192,6 +193,7 @@ export const DEFAULT_STORE_SETTINGS: WorkshopStoreSettings = {
   agronomistName: `کارشناس ارشد ${DEFAULT_BRAND_NAME}`,
   agronomistPhone: '۰۹۱۵۱۱۸۲۴۹۰',
   agronomistTitle: 'مشاور ارشد باغبانی و تغذیه خاک',
+  workshopConsultants: [],
   workshopAddress: `خراسان رضوی، کیلومتر ۲۵ جاده مشهد-چناران، محدوده کارگاهی گلبهار، مجتمع تولیدی ${DEFAULT_BRAND_NAME}`,
   workingHours: 'شنبه تا پنجشنبه، ۰۸:۰۰ الی ۱۸:۰۰',
   adminUsername: 'Vafaii',
@@ -1573,9 +1575,30 @@ export function sanitizeStoreSettings(input: WorkshopStoreSettings): WorkshopSto
       .replace(/\/.*$/, ''),
     githubApiBaseUrl: normalizeBaseUrl(input.githubApiBaseUrl),
     githubOneWaySourcePushEnabled: Boolean(input.githubOneWaySourcePushEnabled),
-    telegramMenuOpenUrl: normalizeBaseUrl(input.telegramMenuOpenUrl),
-    telegramWebAppUrl: normalizeBaseUrl(input.telegramWebAppUrl),
-    telegramShareBaseUrl: normalizeBaseUrl(input.telegramShareBaseUrl),
+    telegramMenuOpenUrl: (() => {
+      const raw = String(input.telegramMenuOpenUrl || '').trim();
+      if (!raw) return '';
+      if (/^https?:\/\/ali136640\.github\.io\/(?:fertilierstore|rostar)\/?$/i.test(raw)) {
+        return 'https://ali136640.github.io/Rostar/';
+      }
+      if (/^https?:\/\/[^/]+\.github\.io\/[^/?#]+$/i.test(raw)) {
+        return `${raw}/`;
+      }
+      const normalized = sanitizeSafeHttpUrl(raw);
+      return normalized || normalizeBaseUrl(raw);
+    })(),
+    telegramWebAppUrl: (() => {
+      const clean = normalizeBaseUrl(input.telegramWebAppUrl);
+      return /^https?:\/\/ali136640\.github\.io\/fertilierstore$/i.test(clean)
+        ? 'https://ali136640.github.io/Rostar'
+        : clean;
+    })(),
+    telegramShareBaseUrl: (() => {
+      const clean = normalizeBaseUrl(input.telegramShareBaseUrl);
+      return /^https?:\/\/ali136640\.github\.io\/fertilierstore$/i.test(clean)
+        ? 'https://ali136640.github.io/Rostar'
+        : clean;
+    })(),
     telegramBotUsername: (() => {
       const cleaned = String(input.telegramBotUsername || DEFAULT_STORE_SETTINGS.telegramBotUsername || 'rostarbot')
         .trim()
@@ -1723,6 +1746,21 @@ export function sanitizeStoreSettings(input: WorkshopStoreSettings): WorkshopSto
             subtitle: String(item.subtitle || '').trim(),
           }))
       : input.footerTrustStripItems,
+    workshopConsultants: Array.isArray(input.workshopConsultants)
+      ? input.workshopConsultants
+          .filter((c): c is WorkshopConsultantItem => Boolean(c && typeof c === 'object'))
+          .map((c, idx): WorkshopConsultantItem => ({
+            id: String(c.id || `consultant-${idx + 1}`).trim(),
+            name: applyDynamicStoreBrand(String(c.name || '').trim(), effectiveBrandName).slice(0, 100),
+            roleTitle: (cleanLegacyTermsInText(String(c.roleTitle || 'مشاور تخصصی کارگاه').trim()) || 'مشاور تخصصی کارگاه').slice(0, 120),
+            specialty: c.specialty ? (cleanLegacyTermsInText(String(c.specialty).trim()) || '').slice(0, 160) : '',
+            phone: normalizeDigits(String(c.phone || '')).trim().slice(0, 32),
+            workingHours: c.workingHours ? formatWorkingHoursFa(String(c.workingHours).trim()).slice(0, 100) : '',
+            isActive: c.isActive !== false,
+          }))
+          .filter((c) => Boolean(c.name || c.phone))
+          .slice(0, 30)
+      : [],
   };
 }
 

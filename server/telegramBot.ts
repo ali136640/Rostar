@@ -449,7 +449,32 @@ function isDeadLegacyAiStudioUrl(_urlStr: unknown): boolean {
 function sanitizeHttpsUrl(urlStr: unknown): string {
   const trimmed = String(urlStr || '').trim().replace(/\/+$/, '');
   if (!trimmed) return '';
+  if (/^https?:\/\/ali136640\.github\.io\/fertilierstore$/i.test(trimmed)) {
+    return 'https://ali136640.github.io/Rostar';
+  }
   return isHttpsUrl(trimmed) ? trimmed : '';
+}
+
+function sanitizeMenuOpenUrl(urlStr: unknown): string {
+  const trimmed = String(urlStr || '').trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\/ali136640\.github\.io\/(?:fertilierstore|rostar)\/?$/i.test(trimmed)) {
+    return 'https://ali136640.github.io/Rostar/';
+  }
+  if (!isHttpsUrl(trimmed)) return '';
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.hostname.endsWith('.github.io')) {
+      const pathClean = parsed.pathname.replace(/\/+$/, '');
+      if (pathClean && !pathClean.includes('.')) {
+        parsed.pathname = `${pathClean}/`;
+        return parsed.toString();
+      }
+    }
+    return trimmed;
+  } catch {
+    return '';
+  }
 }
 
 function isHttpsUrl(urlStr: string): boolean {
@@ -729,7 +754,7 @@ class TelegramStoreBotService {
       botUsername: loaded.botUsername,
       botFirstName: loaded.botFirstName,
       webAppUrl: sanitizeHttpsUrl(loaded.webAppUrl),
-      menuOpenUrl: sanitizeHttpsUrl(loaded.menuOpenUrl),
+      menuOpenUrl: sanitizeMenuOpenUrl(loaded.menuOpenUrl),
       mode: loaded.mode === 'webhook' ? 'webhook' : 'polling',
       adminChatId: (loaded.adminChatId || envAdminChat || '').trim(),
       storageChatId: (loaded.storageChatId || envStorageChat || '').trim(),
@@ -1113,11 +1138,11 @@ class TelegramStoreBotService {
 
   private getEffectiveMenuOpenUrl(): string {
     if (typeof this.snapshot.settings?.telegramMenuOpenUrl === 'string') {
-      const dedicated = sanitizeHttpsUrl(this.snapshot.settings.telegramMenuOpenUrl);
+      const dedicated = sanitizeMenuOpenUrl(this.snapshot.settings.telegramMenuOpenUrl);
       if (dedicated) return dedicated;
       return this.getEffectiveWebAppUrl();
     }
-    const dedicatedFromConfig = sanitizeHttpsUrl(this.config.menuOpenUrl);
+    const dedicatedFromConfig = sanitizeMenuOpenUrl(this.config.menuOpenUrl);
     if (dedicatedFromConfig) return dedicatedFromConfig;
     return this.getEffectiveWebAppUrl();
   }
@@ -1295,7 +1320,7 @@ class TelegramStoreBotService {
       const hasWebField = typeof safeSettings.telegramWebAppUrl === 'string';
       const hasMenuOpenField = typeof safeSettings.telegramMenuOpenUrl === 'string';
       const incomingWebUrl = sanitizeHttpsUrl(safeSettings.telegramWebAppUrl);
-      const incomingMenuOpenUrl = sanitizeHttpsUrl(safeSettings.telegramMenuOpenUrl);
+      const incomingMenuOpenUrl = sanitizeMenuOpenUrl(safeSettings.telegramMenuOpenUrl);
       this.snapshot.settings = {
         ...safeSettings,
         ...(hasWebField ? { telegramWebAppUrl: incomingWebUrl } : {}),
@@ -1492,7 +1517,7 @@ class TelegramStoreBotService {
       this.deps.onWebAppUrlConfigured?.(cleanUrl);
     }
     if (typeof params.menuOpenUrl === 'string') {
-      const cleanMenuOpen = sanitizeHttpsUrl(params.menuOpenUrl);
+      const cleanMenuOpen = sanitizeMenuOpenUrl(params.menuOpenUrl);
       this.config.menuOpenUrl = cleanMenuOpen;
       this.snapshot.settings = {
         ...this.snapshot.settings,
@@ -1953,6 +1978,9 @@ class TelegramStoreBotService {
     if (!isHttpsUrl(base)) return null;
     try {
       const u = new URL(base);
+      if (u.hostname.endsWith('.github.io') && /^\/(?:rostar|fertilierstore)\/?$/i.test(u.pathname)) {
+        u.pathname = '/Rostar/';
+      }
       // ONLY Telegram Chat Menu "Open" button launches Fullscreen Mini App
       u.searchParams.set('view', 'fullscreen');
       const isStaticHost =
@@ -5375,6 +5403,16 @@ class TelegramStoreBotService {
     if (webBtn) rows.push([webBtn]);
     rows.push([{ text: '🏠 منوی اصلی', callback_data: 'cb:home' }]);
 
+    const extraConsultantsText = Array.isArray(s.workshopConsultants)
+      ? s.workshopConsultants
+          .filter((c) => c && c.isActive !== false && (c.name?.trim() || c.phone?.trim()))
+          .map(
+            (c) =>
+              `🧑‍🌾 ${escapeHtml(c.name)} (${escapeHtml(c.roleTitle || 'مشاور کارگاه')}): <code>${escapeHtml(c.phone)}</code>`
+          )
+          .join('\n')
+      : '';
+
     await this.editOrSendMessage(
       chatId,
       messageId,
@@ -5382,6 +5420,7 @@ class TelegramStoreBotService {
         `👤 کارشناس تغذیه: <b>${escapeHtml(s.agronomistName || this.getWorkshopName())}</b> (${escapeHtml(s.agronomistTitle || 'متخصص خاک‌شناسی و تغذیه زیستی')})\n` +
         `☎️ تلفن مشاوره و فروش: <code>${escapeHtml(s.agronomistPhone || s.supportPhone || '09151182490')}</code>\n` +
         (s.supportPhone ? `📱 پشتیبانی پیگیری سفارش: <code>${escapeHtml(s.supportPhone)}</code>\n` : '') +
+        (extraConsultantsText ? `\n<b>سایر مشاوران کارگاه:</b>\n${extraConsultantsText}\n` : '') +
         (s.workshopAddress ? `📍 نشانی کارگاه: ${escapeHtml(s.workshopAddress)}\n` : '') +
         (s.workingHours ? `🕒 ساعات پاسخگویی: ${escapeHtml(s.workingHours)}\n` : ''),
       { inline_keyboard: rows }

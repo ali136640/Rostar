@@ -605,6 +605,33 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
   if (typeof next.githubRepo === 'string' && next.githubRepo.trim().toLowerCase() === 'fertilierstore') {
     next.githubRepo = 'Rostar';
   }
+  if (typeof next.telegramMenuOpenUrl === 'string') {
+    const trimmedOpen = next.telegramMenuOpenUrl.trim();
+    if (/^https?:\/\/ali136640\.github\.io\/(?:fertilierstore|rostar)\/?$/i.test(trimmedOpen)) {
+      next.telegramMenuOpenUrl = 'https://ali136640.github.io/Rostar/';
+    }
+  }
+  if (typeof next.telegramWebAppUrl === 'string') {
+    const trimmedWeb = next.telegramWebAppUrl.trim().replace(/\/+$/, '');
+    if (/^https?:\/\/ali136640\.github\.io\/fertilierstore$/i.test(trimmedWeb)) {
+      next.telegramWebAppUrl = 'https://ali136640.github.io/Rostar';
+    }
+  }
+  if (typeof next.telegramShareBaseUrl === 'string') {
+    const trimmedShare = next.telegramShareBaseUrl.trim().replace(/\/+$/, '');
+    if (/^https?:\/\/ali136640\.github\.io\/fertilierstore$/i.test(trimmedShare)) {
+      next.telegramShareBaseUrl = 'https://ali136640.github.io/Rostar';
+    }
+  }
+  if (Array.isArray(next.botDeepLinks)) {
+    next.botDeepLinks = next.botDeepLinks.map((lnk: any) => {
+      if (!lnk || typeof lnk.customUrl !== 'string') return lnk;
+      const updatedUrl = lnk.customUrl
+        .replace(/https?:\/\/ali136640\.github\.io\/fertilierstore/gi, 'https://ali136640.github.io/Rostar')
+        .replace(/https?:\/\/t\.me\/fertilierstorebot/gi, 'https://t.me/Rostar051bot');
+      return updatedUrl !== lnk.customUrl ? { ...lnk, customUrl: updatedUrl } : lnk;
+    });
+  }
   if (typeof next.telegramBotUsername === 'string' && next.telegramBotUsername.replace(/^@+/, '').trim().toLowerCase() === 'fertilierstorebot') {
     next.telegramBotUsername = 'rostarbot';
   }
@@ -628,6 +655,21 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
     if (localized.changed) {
       next.customerReviews = localized.reviews;
     }
+  }
+  if (Array.isArray(next.workshopConsultants)) {
+    next.workshopConsultants = next.workshopConsultants
+      .filter((c: any) => Boolean(c && typeof c === 'object'))
+      .map((c: any, idx: number) => ({
+        id: String(c.id || `consultant-${idx + 1}`).trim(),
+        name: replaceLegacyTokens(String(c.name || '').trim()).slice(0, 100),
+        roleTitle: replaceLegacyTokens(String(c.roleTitle || 'مشاور تخصصی کارگاه').trim()).slice(0, 120),
+        specialty: c.specialty ? replaceLegacyTokens(String(c.specialty).trim()).slice(0, 160) : '',
+        phone: String(c.phone || '').trim().slice(0, 32),
+        workingHours: c.workingHours ? String(c.workingHours).trim().slice(0, 100) : '',
+        isActive: c.isActive !== false,
+      }))
+      .filter((c: any) => Boolean(c.name || c.phone))
+      .slice(0, 30);
   }
   return next;
 }

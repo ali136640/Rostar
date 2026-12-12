@@ -320,6 +320,16 @@ export interface NewsletterSubscriberItem {
   createdAtMs: number;
 }
 
+export interface WorkshopConsultantItem {
+  id: string;
+  name: string;
+  roleTitle: string;
+  specialty?: string;
+  phone: string;
+  workingHours?: string;
+  isActive?: boolean;
+}
+
 export interface WorkshopStoreSettings {
   storeName?: string;
   workshopName: string;
@@ -353,6 +363,7 @@ export interface WorkshopStoreSettings {
   agronomistName: string;
   agronomistPhone: string;
   agronomistTitle: string;
+  workshopConsultants?: WorkshopConsultantItem[];
   workshopAddress?: string;
   workingHours?: string;
   enamadId?: string;

@@ -16,6 +16,7 @@ import type {
   EncyclopediaArticleItem,
   PackageOption,
   StoreProduct,
+  WorkshopConsultantItem,
   WorkshopStoreSettings,
 } from '../../types/storefront';
 import {
@@ -218,6 +219,20 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
   const [uploadingState, setUploadingState] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const [showAddConsultant, setShowAddConsultant] = useState(false);
+  const [newConsultantDraft, setNewConsultantDraft] = useState<{
+    name: string;
+    roleTitle: string;
+    specialty: string;
+    phone: string;
+    workingHours: string;
+  }>({
+    name: '',
+    roleTitle: '',
+    specialty: '',
+    phone: '',
+    workingHours: '',
+  });
   const initializedTargetKeyRef = useRef<string | null>(null);
 
   // Merged articles for blog_section / blog_article
@@ -241,6 +256,8 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
     setErrorMsg('');
     setUploadingState('');
     setIsCreatingProduct(false);
+    setShowAddConsultant(false);
+    setNewConsultantDraft({ name: '', roleTitle: '', specialty: '', phone: '', workingHours: '' });
 
     const nextSettings: WorkshopStoreSettings = {
       ...storeSettings,
@@ -1868,6 +1885,103 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                       className="w-full px-3 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
                     />
                   </div>
+                  <div className="pt-2 border-t border-stone-200 dark:border-stone-700 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-extrabold text-emerald-900 dark:text-emerald-300">
+                        تیم مشاوران کارگاه ({(settingsDraft.workshopConsultants || []).length.toLocaleString('fa-IR')})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowAddConsultant((v) => !v)}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{showAddConsultant ? 'انصراف' : 'افزودن مشاور جدید'}</span>
+                      </button>
+                    </div>
+                    {showAddConsultant && (
+                      <div className="p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-emerald-300 dark:border-emerald-700 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={newConsultantDraft.name}
+                          onChange={(e) => setNewConsultantDraft((p) => ({ ...p, name: e.target.value }))}
+                          placeholder="نام مشاور *"
+                          className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                        />
+                        <input
+                          type="text"
+                          value={newConsultantDraft.roleTitle}
+                          onChange={(e) => setNewConsultantDraft((p) => ({ ...p, roleTitle: e.target.value }))}
+                          placeholder="سمت / عنوان مشاور"
+                          className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                        />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={newConsultantDraft.phone}
+                          onChange={(e) => setNewConsultantDraft((p) => ({ ...p, phone: e.target.value }))}
+                          placeholder="شماره تماس مستقیم *"
+                          className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-mono text-left"
+                        />
+                        <input
+                          type="text"
+                          value={newConsultantDraft.specialty}
+                          onChange={(e) => setNewConsultantDraft((p) => ({ ...p, specialty: e.target.value }))}
+                          placeholder="تخصص (اختیاری)"
+                          className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                        />
+                        <div className="sm:col-span-2 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cleanName = newConsultantDraft.name.trim();
+                              const cleanPhone = newConsultantDraft.phone.trim();
+                              if (!cleanName || !cleanPhone) return;
+                              const created: WorkshopConsultantItem = {
+                                id: `cons-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                                name: cleanName,
+                                roleTitle: newConsultantDraft.roleTitle.trim() || 'مشاور تخصصی کارگاه',
+                                specialty: newConsultantDraft.specialty.trim(),
+                                phone: cleanPhone,
+                                workingHours: newConsultantDraft.workingHours.trim(),
+                                isActive: true,
+                              };
+                              setSettingsDraft((p) => ({
+                                ...p,
+                                workshopConsultants: [...(p.workshopConsultants || []), created],
+                              }));
+                              setNewConsultantDraft({ name: '', roleTitle: '', specialty: '', phone: '', workingHours: '' });
+                              setShowAddConsultant(false);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] cursor-pointer"
+                          >
+                            ثبت مشاور جدید
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {(settingsDraft.workshopConsultants || []).map((cons) => (
+                      <div key={cons.id} className="p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 flex flex-wrap items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-bold text-stone-800 dark:text-stone-100">{cons.name} — {cons.roleTitle}</div>
+                          <div className="text-[10.5px] font-mono text-stone-500" dir="ltr">{cons.phone}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSettingsDraft((p) => ({
+                              ...p,
+                              workshopConsultants: (p.workshopConsultants || []).filter((item) => item.id !== cons.id),
+                            }))
+                          }
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                          title="حذف مشاور"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                   <div>
                     <label className="block font-bold mb-1">ایمیل ارتباطی (اختیاری)</label>
                     <input
@@ -2795,6 +2909,182 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   onChange={(e) => setSettingsDraft((p) => ({ ...p, managerBioNote: e.target.value }))}
                   className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
                 />
+              </div>
+
+              <div className="sm:col-span-2 pt-3 mt-1 border-t border-stone-200 dark:border-stone-700 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-extrabold text-emerald-900 dark:text-emerald-300">
+                      مشاوران کارگاه (افزودن مشاور جدید)
+                    </div>
+                    <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                      مشاوران افزوده‌شده در کارت مشاوره کارگاه و تماس با ما برای مشتریان نمایش داده می‌شوند.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddConsultant((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{showAddConsultant ? 'بستن فرم' : 'افزودن مشاور جدید'}</span>
+                  </button>
+                </div>
+
+                {showAddConsultant && (
+                  <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={newConsultantDraft.name}
+                      onChange={(e) => setNewConsultantDraft((p) => ({ ...p, name: e.target.value }))}
+                      placeholder="نام و نام خانوادگی مشاور *"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
+                    />
+                    <input
+                      type="text"
+                      value={newConsultantDraft.roleTitle}
+                      onChange={(e) => setNewConsultantDraft((p) => ({ ...p, roleTitle: e.target.value }))}
+                      placeholder="سمت / حوزه (مثلاً مشاور تغذیه باغات)"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
+                    />
+                    <input
+                      type="text"
+                      dir="ltr"
+                      value={newConsultantDraft.phone}
+                      onChange={(e) => setNewConsultantDraft((p) => ({ ...p, phone: e.target.value }))}
+                      placeholder="شماره تماس مستقیم *"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 font-mono text-left"
+                    />
+                    <input
+                      type="text"
+                      value={newConsultantDraft.specialty}
+                      onChange={(e) => setNewConsultantDraft((p) => ({ ...p, specialty: e.target.value }))}
+                      placeholder="تخصص کلیدی (اختیاری)"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
+                    />
+                    <input
+                      type="text"
+                      value={newConsultantDraft.workingHours}
+                      onChange={(e) => setNewConsultantDraft((p) => ({ ...p, workingHours: e.target.value }))}
+                      placeholder="ساعات پاسخگویی (اختیاری)"
+                      className="px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 sm:col-span-2"
+                    />
+                    <div className="sm:col-span-2 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddConsultant(false);
+                          setNewConsultantDraft({ name: '', roleTitle: '', specialty: '', phone: '', workingHours: '' });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-stone-200 dark:bg-stone-800 font-bold text-[11px]"
+                      >
+                        انصراف
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleanName = newConsultantDraft.name.trim();
+                          const cleanPhone = newConsultantDraft.phone.trim();
+                          if (!cleanName || !cleanPhone) {
+                            setErrorMsg('نام مشاور و شماره تماس مستقیم الزامی است.');
+                            return;
+                          }
+                          setErrorMsg('');
+                          const created: WorkshopConsultantItem = {
+                            id: `cons-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            name: cleanName,
+                            roleTitle: newConsultantDraft.roleTitle.trim() || 'مشاور تخصصی کارگاه',
+                            specialty: newConsultantDraft.specialty.trim(),
+                            phone: cleanPhone,
+                            workingHours: newConsultantDraft.workingHours.trim(),
+                            isActive: true,
+                          };
+                          setSettingsDraft((p) => ({
+                            ...p,
+                            workshopConsultants: [...(p.workshopConsultants || []), created],
+                          }));
+                          setNewConsultantDraft({ name: '', roleTitle: '', specialty: '', phone: '', workingHours: '' });
+                          setShowAddConsultant(false);
+                        }}
+                        className="px-4 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] cursor-pointer"
+                      >
+                        افزودن به لیست مشاوران
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(settingsDraft.workshopConsultants || []).length > 0 && (
+                  <div className="space-y-2">
+                    {(settingsDraft.workshopConsultants || []).map((cons) => (
+                      <div
+                        key={cons.id}
+                        className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 space-y-2"
+                      >
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={cons.name}
+                            onChange={(e) =>
+                              setSettingsDraft((p) => ({
+                                ...p,
+                                workshopConsultants: (p.workshopConsultants || []).map((item) =>
+                                  item.id === cons.id ? { ...item, name: e.target.value } : item
+                                ),
+                              }))
+                            }
+                            placeholder="نام مشاور"
+                            className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
+                          />
+                          <input
+                            type="text"
+                            value={cons.roleTitle}
+                            onChange={(e) =>
+                              setSettingsDraft((p) => ({
+                                ...p,
+                                workshopConsultants: (p.workshopConsultants || []).map((item) =>
+                                  item.id === cons.id ? { ...item, roleTitle: e.target.value } : item
+                                ),
+                              }))
+                            }
+                            placeholder="سمت / عنوان"
+                            className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
+                          />
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              dir="ltr"
+                              value={cons.phone}
+                              onChange={(e) =>
+                                setSettingsDraft((p) => ({
+                                  ...p,
+                                  workshopConsultants: (p.workshopConsultants || []).map((item) =>
+                                    item.id === cons.id ? { ...item, phone: e.target.value } : item
+                                  ),
+                                }))
+                              }
+                              placeholder="شماره تماس"
+                              className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 font-mono text-left"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSettingsDraft((p) => ({
+                                  ...p,
+                                  workshopConsultants: (p.workshopConsultants || []).filter((item) => item.id !== cons.id),
+                                }))
+                              }
+                              className="p-2 rounded-lg text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/60"
+                              title="حذف مشاور"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}

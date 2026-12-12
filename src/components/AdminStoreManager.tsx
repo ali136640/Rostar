@@ -87,7 +87,7 @@ import {
 import { calculateIranRoadDistanceKm, resolveCoords } from '../data/iranCityCoords';
 import { FieldHelpTooltip } from './FieldHelpTooltip';
 import { normalizeWorkshopState } from '../utils/storage';
-import { PendingCloudSyncFlags } from '../types/storefront';
+import { PendingCloudSyncFlags, WorkshopConsultantItem } from '../types/storefront';
 import {
   createLocalAppBackup,
   createFullAppBackupWithVoices,
@@ -314,6 +314,20 @@ export function AdminStoreManager({
   const [reviewReplyDrafts, setReviewReplyDrafts] = useState<Record<string, string>>({});
   const [loyaltySaveNotice, setLoyaltySaveNotice] = useState<string | null>(null);
   const [isSavingLoyalty, setIsSavingLoyalty] = useState<boolean>(false);
+  const [showNewConsultantForm, setShowNewConsultantForm] = useState<boolean>(false);
+  const [newConsultantDraft, setNewConsultantDraft] = useState<{
+    name: string;
+    roleTitle: string;
+    specialty: string;
+    phone: string;
+    workingHours: string;
+  }>({
+    name: '',
+    roleTitle: '',
+    specialty: '',
+    phone: '',
+    workingHours: '',
+  });
   
   // Production station sub-tab
   const [prodStation, setProdStation] = useState<'calculator' | 'personnel' | 'masoud' | 'mohammad' | 'certificate' | 'ai' | 'timeline' | 'troubleshoot' | 'science'>('calculator');
@@ -3781,6 +3795,7 @@ export function AdminStoreManager({
       agronomistName: settings.agronomistName,
       agronomistPhone: settings.agronomistPhone,
       agronomistTitle: settings.agronomistTitle,
+      workshopConsultants: (settings.workshopConsultants || []).filter((c) => c.name.trim() || c.phone.trim()),
       workshopAddress: settings.workshopAddress || '',
       workingHours: settings.workingHours || '',
       minOrderNotice: settings.minOrderNotice,
@@ -3818,7 +3833,14 @@ export function AdminStoreManager({
       githubBranch: (settings.githubBranch || 'main').trim() || 'main',
       githubCustomDomain: (settings.githubCustomDomain || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, ''),
       githubApiBaseUrl: normalizeBaseUrl(settings.githubApiBaseUrl),
-      telegramMenuOpenUrl: normalizeBaseUrl(settings.telegramMenuOpenUrl),
+      telegramMenuOpenUrl: (() => {
+        const raw = String(settings.telegramMenuOpenUrl || '').trim();
+        if (!raw) return '';
+        if (/^https?:\/\/ali136640\.github\.io\/(?:fertilierstore|rostar)\/?$/i.test(raw)) {
+          return 'https://ali136640.github.io/Rostar/';
+        }
+        return raw;
+      })(),
       telegramWebAppUrl: normalizeBaseUrl(settings.telegramWebAppUrl),
       telegramShareBaseUrl: normalizeBaseUrl(settings.telegramShareBaseUrl),
       workshopLat:
@@ -7096,6 +7118,209 @@ export function AdminStoreManager({
                     className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700"
                   />
                 </div>
+              </div>
+
+              {/* Workshop Consultants Team (Add / Edit / Remove Consultants) */}
+              <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/70 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-extrabold text-emerald-950 dark:text-emerald-200 flex items-center gap-1.5">
+                      <span>🧑‍🌾</span>
+                      <span>تیم مشاوران کارگاه (افزودن مشاور جدید)</span>
+                    </h4>
+                    <p className="text-[11px] text-emerald-900/80 dark:text-emerald-300/80 mt-0.5">
+                      علاوه بر مشاور اصلی، می‌توانید مشاوران تغذیه، فروش یا پشتیبانی جدید با شماره تماس اختصاصی اضافه کنید تا در بخش مشاوره کارگاه و تماس مشتریان نمایش داده شوند.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewConsultantForm((v) => !v)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  >
+                    <span>{showNewConsultantForm ? 'بستن فرم' : '➕ افزودن مشاور جدید'}</span>
+                  </button>
+                </div>
+
+                {showNewConsultantForm && (
+                  <div className="p-3 rounded-xl bg-white dark:bg-stone-900 border border-emerald-300 dark:border-emerald-700 space-y-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        value={newConsultantDraft.name}
+                        onChange={(e) => setNewConsultantDraft((p) => ({ ...p, name: e.target.value }))}
+                        placeholder="نام و نام خانوادگی مشاور *"
+                        className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                      />
+                      <input
+                        type="text"
+                        value={newConsultantDraft.roleTitle}
+                        onChange={(e) => setNewConsultantDraft((p) => ({ ...p, roleTitle: e.target.value }))}
+                        placeholder="سمت / عنوان (مثلاً مشاور باغات پسته) *"
+                        className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                      />
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={newConsultantDraft.phone}
+                        onChange={(e) => setNewConsultantDraft((p) => ({ ...p, phone: e.target.value }))}
+                        placeholder="شماره تماس مستقیم (مثلاً 09151234567) *"
+                        className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-mono text-left"
+                      />
+                      <input
+                        type="text"
+                        value={newConsultantDraft.specialty}
+                        onChange={(e) => setNewConsultantDraft((p) => ({ ...p, specialty: e.target.value }))}
+                        placeholder="تخصص کلیدی (اختیاری: چالکود، گلخانه، خاک‌شناسی)"
+                        className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 sm:col-span-2"
+                      />
+                      <input
+                        type="text"
+                        value={newConsultantDraft.workingHours}
+                        onChange={(e) => setNewConsultantDraft((p) => ({ ...p, workingHours: e.target.value }))}
+                        placeholder="ساعات پاسخگویی (اختیاری)"
+                        className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowNewConsultantForm(false);
+                          setNewConsultantDraft({ name: '', roleTitle: '', specialty: '', phone: '', workingHours: '' });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-stone-200 dark:bg-stone-800 text-stone-700 dark:text-stone-200 font-bold"
+                      >
+                        انصراف
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cleanName = newConsultantDraft.name.trim();
+                          const cleanPhone = normalizeDigits(newConsultantDraft.phone).trim();
+                          if (!cleanName || !cleanPhone) {
+                            alert('لطفاً نام مشاور و شماره تماس مستقیم را وارد کنید.');
+                            return;
+                          }
+                          const created: WorkshopConsultantItem = {
+                            id: `cons-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            name: cleanName,
+                            roleTitle: newConsultantDraft.roleTitle.trim() || 'مشاور تخصصی کارگاه',
+                            specialty: newConsultantDraft.specialty.trim(),
+                            phone: cleanPhone,
+                            workingHours: newConsultantDraft.workingHours.trim(),
+                            isActive: true,
+                          };
+                          handleSettingChange('workshopConsultants', [...(settings.workshopConsultants || []), created]);
+                          setNewConsultantDraft({ name: '', roleTitle: '', specialty: '', phone: '', workingHours: '' });
+                          setShowNewConsultantForm(false);
+                        }}
+                        className="px-4 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold cursor-pointer"
+                      >
+                        ثبت و اضافه کردن به تیم مشاوران
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(settings.workshopConsultants || []).length === 0 ? (
+                  <div className="text-[11px] text-stone-600 dark:text-stone-400 bg-white/70 dark:bg-stone-900/60 px-3 py-2.5 rounded-xl border border-dashed border-emerald-300 dark:border-emerald-800">
+                    هنوز مشاور اضافه‌ای ثبت نشده است؛ برای اضافه کردن کارشناس فروش یا مشاور باغبانی جدید، دکمه «➕ افزودن مشاور جدید» را بزنید و سپس تنظیمات را ذخیره کنید.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {(settings.workshopConsultants || []).map((cons, idx) => (
+                      <div
+                        key={cons.id}
+                        className="p-3 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-stone-800 dark:text-stone-100">
+                            مشاور #{(idx + 1).toLocaleString('fa-IR')}: {cons.name}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = (settings.workshopConsultants || []).map((item) =>
+                                  item.id === cons.id ? { ...item, isActive: item.isActive === false } : item
+                                );
+                                handleSettingChange('workshopConsultants', updated);
+                              }}
+                              className={`px-2.5 py-1 rounded-lg font-bold text-[10.5px] ${
+                                cons.isActive !== false
+                                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                                  : 'bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400'
+                              }`}
+                            >
+                              {cons.isActive !== false ? 'فعال در فروشگاه' : 'غیرفعال'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const updated = (settings.workshopConsultants || []).filter((item) => item.id !== cons.id);
+                                handleSettingChange('workshopConsultants', updated);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 font-bold text-[10.5px]"
+                            >
+                              حذف
+                            </button>
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                          <input
+                            type="text"
+                            value={cons.name}
+                            onChange={(e) => {
+                              const updated = (settings.workshopConsultants || []).map((item) =>
+                                item.id === cons.id ? { ...item, name: e.target.value } : item
+                              );
+                              handleSettingChange('workshopConsultants', updated);
+                            }}
+                            placeholder="نام مشاور"
+                            className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                          />
+                          <input
+                            type="text"
+                            value={cons.roleTitle}
+                            onChange={(e) => {
+                              const updated = (settings.workshopConsultants || []).map((item) =>
+                                item.id === cons.id ? { ...item, roleTitle: e.target.value } : item
+                              );
+                              handleSettingChange('workshopConsultants', updated);
+                            }}
+                            placeholder="سمت / عنوان"
+                            className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                          />
+                          <input
+                            type="text"
+                            dir="ltr"
+                            value={cons.phone}
+                            onChange={(e) => {
+                              const updated = (settings.workshopConsultants || []).map((item) =>
+                                item.id === cons.id ? { ...item, phone: e.target.value } : item
+                              );
+                              handleSettingChange('workshopConsultants', updated);
+                            }}
+                            placeholder="شماره تماس"
+                            className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 font-mono text-left"
+                          />
+                          <input
+                            type="text"
+                            value={cons.specialty || ''}
+                            onChange={(e) => {
+                              const updated = (settings.workshopConsultants || []).map((item) =>
+                                item.id === cons.id ? { ...item, specialty: e.target.value } : item
+                              );
+                              handleSettingChange('workshopConsultants', updated);
+                            }}
+                            placeholder="تخصص / حوزه مشاوره"
+                            className="px-2.5 py-1.5 rounded-lg bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="p-3.5 rounded-2xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 space-y-2.5 text-xs">

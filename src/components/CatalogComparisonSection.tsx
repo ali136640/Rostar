@@ -1,6 +1,8 @@
 import React, { forwardRef, useMemo, useState } from 'react';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   Eye,
   GitCompare,
   Plus,
@@ -28,6 +30,8 @@ interface CatalogComparisonSectionProps {
   showStockCount: boolean;
   storeName: string;
   isMobilePreview?: boolean;
+  isOpen?: boolean;
+  onToggleOpen?: (nextOpen: boolean) => void;
 }
 
 interface ProductPricingSummary {
@@ -153,11 +157,23 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
       showStockCount,
       storeName,
       isMobilePreview = false,
+      isOpen,
+      onToggleOpen,
     },
     ref
   ) => {
+    const [internalExpanded, setInternalExpanded] = useState(false);
     const [showOnlyDifferences, setShowOnlyDifferences] = useState(false);
     const [showSelectorStrip, setShowSelectorStrip] = useState(false);
+
+    const isExpanded = typeof isOpen === 'boolean' ? isOpen : internalExpanded;
+    const handleToggleExpanded = () => {
+      if (onToggleOpen) {
+        onToggleOpen(!isExpanded);
+      } else {
+        setInternalExpanded((prev) => !prev);
+      }
+    };
 
     const activeProducts = useMemo(
       () => products.filter((p) => !p.isDisabled),
@@ -262,65 +278,113 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
         aria-labelledby="catalog-comparison-heading"
         className="mt-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-sm overflow-hidden"
       >
-        {/* Header Bar */}
-        <div className="p-4 sm:p-5 border-b border-stone-200 dark:border-stone-800 bg-stone-50/70 dark:bg-stone-950/40 space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
+        {/* Header Bar (Accordion Trigger + Controls) */}
+        <div
+          className={`p-4 sm:p-5 bg-stone-50/70 dark:bg-stone-950/40 space-y-3 ${
+            isExpanded ? 'border-b border-stone-200 dark:border-stone-800' : ''
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={handleToggleExpanded}
+              aria-expanded={isExpanded}
+              className="flex-1 min-w-[220px] text-right space-y-1 group cursor-pointer"
+            >
               <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-400">
                 <GitCompare className="w-5 h-5 shrink-0" />
                 <h2
                   id="catalog-comparison-heading"
-                  className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-stone-100"
+                  className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-stone-100 group-hover:text-emerald-800 dark:group-hover:text-emerald-300 transition-colors"
                 >
                   مقایسه فنی مشخصات و قیمت محصولات {storeName}
                 </h2>
+                {selectedIds.length > 0 && (
+                  <span className="px-2 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300 text-[10.5px] font-bold font-mono tabular-nums">
+                    {selectedIds.length.toLocaleString('fa-IR')} انتخاب‌شده
+                  </span>
+                )}
               </div>
               <p className="text-[11px] text-stone-600 dark:text-stone-400">
-                {isAutoDefault
+                {!isExpanded
+                  ? isAutoDefault
+                    ? 'به‌صورت پیش‌فرض بسته است؛ برای مقایسه کشویی مشخصات فنی، قیمت بسته‌بندی و آنالیز تا ۴ محصول کلیک کنید.'
+                    : `${comparedProducts.length.toLocaleString('fa-IR')} محصول انتخاب شده است؛ برای باز کردن جدول مقایسه کلیک کنید.`
+                  : isAutoDefault
                   ? `در حال نمایش مقایسه خودکار ${comparedProducts.length.toLocaleString('fa-IR')} محصول فعلی کاتالوگ؛ با دکمه «مقایسه» روی کارت‌ها تا ۴ محصول را مقایسه کنید.`
                   : `${comparedProducts.length.toLocaleString('fa-IR')} محصول از ۴ ظرفیت انتخاب شده در جدول زیر مقایسه می‌شوند.`}
               </p>
-            </div>
+            </button>
 
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowSelectorStrip((v) => !v)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                  showSelectorStrip
-                    ? 'bg-emerald-800 text-white border-emerald-800'
-                    : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
-                }`}
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>انتخاب یا تغییر محصولات</span>
-              </button>
+              {isExpanded && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowSelectorStrip((v) => !v)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      showSelectorStrip
+                        ? 'bg-emerald-800 text-white border-emerald-800'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>انتخاب یا تغییر محصولات</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => setShowOnlyDifferences((v) => !v)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
-                  showOnlyDifferences
-                    ? 'bg-amber-500 text-stone-950 border-amber-500'
-                    : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
-                }`}
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{showOnlyDifferences ? 'نمایش همه مشخصات' : 'فقط موارد دارای تفاوت'}</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowOnlyDifferences((v) => !v)}
+                    className={`min-h-[36px] px-3 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                      showOnlyDifferences
+                        ? 'bg-amber-500 text-stone-950 border-amber-500'
+                        : 'bg-white dark:bg-stone-900 text-stone-700 dark:text-stone-200 border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-800'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>{showOnlyDifferences ? 'نمایش همه مشخصات' : 'فقط موارد دارای تفاوت'}</span>
+                  </button>
 
-              {!isAutoDefault && (
-                <button
-                  type="button"
-                  onClick={onClearSelection}
-                  className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:text-rose-600 dark:hover:text-rose-400 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap transition-colors"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>پاک کردن انتخاب</span>
-                </button>
+                  {!isAutoDefault && (
+                    <button
+                      type="button"
+                      onClick={onClearSelection}
+                      className="min-h-[36px] px-2.5 py-1.5 rounded-xl border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-900 text-stone-600 dark:text-stone-300 hover:text-rose-600 dark:hover:text-rose-400 text-[11px] font-semibold flex items-center gap-1 whitespace-nowrap transition-colors"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>پاک کردن انتخاب</span>
+                    </button>
+                  )}
+                </>
               )}
+
+              <button
+                type="button"
+                onClick={handleToggleExpanded}
+                aria-expanded={isExpanded}
+                className={`min-h-[36px] px-3.5 py-1.5 rounded-xl border text-[11px] font-extrabold flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
+                  isExpanded
+                    ? 'bg-stone-200 dark:bg-stone-800 border-stone-300 dark:border-stone-700 text-stone-800 dark:text-stone-100 hover:bg-stone-300 dark:hover:bg-stone-700'
+                    : 'bg-emerald-800 hover:bg-emerald-700 border-emerald-800 text-white shadow-xs'
+                }`}
+              >
+                {isExpanded ? (
+                  <>
+                    <ChevronUp className="w-4 h-4" />
+                    <span>بستن مقایسه</span>
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-4 h-4" />
+                    <span>باز کردن مقایسه کالا</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
+
+          {isExpanded && (
+            <>
 
           {/* Quick Comparison Presets */}
           {presetButtons.length > 0 && (
@@ -402,9 +466,12 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
               </div>
             </div>
           )}
+            </>
+          )}
         </div>
 
         {/* Comparison Table */}
+        {isExpanded && (
         <div className="overflow-x-auto">
           <table className="w-full text-right border-collapse min-w-[640px]">
             <thead>
@@ -785,6 +852,7 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
             </tbody>
           </table>
         </div>
+        )}
       </section>
     );
   }
