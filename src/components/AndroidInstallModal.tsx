@@ -20,7 +20,7 @@ export const AndroidInstallModal: React.FC<AndroidInstallModalProps> = ({
   isOpen,
   onClose,
   appLogoSrc,
-  workshopName = 'روستار',
+  workshopName = 'رُستار',
 }) => {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [copiedLink, setCopiedLink] = useState(false);

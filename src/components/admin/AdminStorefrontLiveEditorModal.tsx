@@ -47,6 +47,7 @@ import { resolveApiUrl, resolveAssetOrApiUrl, applyImageFallback } from '../../u
 import { IRAN_PROVINCES } from '../../data/iranCities';
 import { resolveCoords } from '../../data/iranCityCoords';
 import { toFa } from '../../utils/formatFa';
+import { InteractiveMapCoordPicker } from './InteractiveMapCoordPicker';
 
 interface AdminStorefrontLiveEditorModalProps {
   target: AdminEditTargetContext | null;
@@ -58,7 +59,7 @@ interface AdminStorefrontLiveEditorModalProps {
 
 export const DEFAULT_FOOTER_TRUST_STRIP: { id: string; title: string; subtitle: string }[] = [
   { id: 'ship', title: 'ارسال به ۳۱ استان', subtitle: 'باربری، تیپاکس و تحویل حضوری' },
-  { id: 'advisor', title: 'مشاوره تخصصی روستار', subtitle: 'گفتگوی آنلاین و تلفنی رایگان' },
+  { id: 'advisor', title: 'مشاوره تخصصی رُستار', subtitle: 'گفتگوی آنلاین و تلفنی رایگان' },
   { id: 'lab', title: 'ضمانت آنالیز آزمایشگاهی', subtitle: 'تضمین خلوص، PH و عاری از علف هرز' },
   { id: 'invoice', title: 'پیش‌فاکتور فروش آنلاین', subtitle: 'صدور آنی فاکتور با مهر معتبر کارگاه' },
   { id: 'bulk', title: 'خرده تا تناژ صنعتی', subtitle: 'از بسته‌بندی خانگی تا سفارش عمده باغ' },
@@ -70,8 +71,8 @@ const DEFAULT_LEGAL_CONTENT: Record<
 > = {
   about: {
     title: LEGAL_TRUST_PAGE_META.about.title,
-    heading: 'داستان تولید علمی و بی‌واسطه در کارگاه روستار',
-    body: 'روستار فعالیت تخصصی خود را بیش از ۱۵ سال پیش با هدف تولید کودهای آلی و اصلاح‌کننده‌های زیستی خاک منطبق بر اقلیم خشک و نیمه‌خشک ایران آغاز کرد. تمامی تولیدات ما پیش از بسته‌بندی تحت فاز حرارتی استاندارد، فرآوری بیولوژیک با کرم Eisenia fetida و سرند دو مرحله‌ای قرار می‌گیرند.',
+    heading: 'داستان تولید علمی و بی‌واسطه در کارگاه رُستار',
+    body: 'رُستار فعالیت تخصصی خود را بیش از ۱۵ سال پیش با هدف تولید کودهای آلی و اصلاح‌کننده‌های زیستی خاک منطبق بر اقلیم خشک و نیمه‌خشک ایران آغاز کرد. تمامی تولیدات ما پیش از بسته‌بندی تحت فاز حرارتی استاندارد، فرآوری بیولوژیک با کرم Eisenia fetida و سرند دو مرحله‌ای قرار می‌گیرند.',
     bullets: [],
   },
   contact: {
@@ -103,7 +104,7 @@ const DEFAULT_LEGAL_CONTENT: Record<
   },
   terms: {
     title: LEGAL_TRUST_PAGE_META.terms.title,
-    heading: 'شرایط و ضوابط ثبت سفارش در فروشگاه روستار',
+    heading: 'شرایط و ضوابط ثبت سفارش در فروشگاه رُستار',
     body: '',
     bullets: [
       'قیمت‌های درج‌شده در وب‌سایت مطابق نرخ مصوب روز کارگاه محاسبه می‌گردند و در سفارش‌های پلکانی و تناژ تخفیف حجمی به صورت خودکار اعمال می‌شود.',
@@ -220,6 +221,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [showAddConsultant, setShowAddConsultant] = useState(false);
+  const [showWeatherMapPicker, setShowWeatherMapPicker] = useState(true);
   const [newConsultantDraft, setNewConsultantDraft] = useState<{
     name: string;
     roleTitle: string;
@@ -450,7 +452,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
       name: 'محصول جدید کارگاهی',
       category: 'vermicompost',
       categoryLabel: 'ورمیکمپوست و کود آلی',
-      tagline: 'تولید مستقیم کارگاه روستار — کیفیت تضمین‌شده',
+      tagline: 'تولید مستقیم کارگاه رُستار — کیفیت تضمین‌شده',
       description: 'توضیحات فنی و کاربردی محصول...',
       highlights: ['۱۰۰٪ طبیعی و عاری از علف هرز', 'تضمین آنالیز آزمایشگاهی'],
       specs: [
@@ -2153,7 +2155,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                       <label className="block font-bold mb-1">متن پایین کارت ویزیت شبکه‌های اجتماعی</label>
                       <input
                         type="text"
-                        value={settingsDraft.footerCopyrightText || '© روستار — تضمین کیفیت 2011-2026'}
+                        value={settingsDraft.footerCopyrightText || '© رُستار — تضمین کیفیت 2011-2026'}
                         onChange={(e) =>
                           setSettingsDraft((p) => ({ ...p, footerCopyrightText: e.target.value }))
                         }
@@ -2326,7 +2328,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                         settingsDraft.footerAboutText ??
                         settingsDraft.managerBioNote ??
                         settingsDraft.invoiceFooterNote ??
-                        'مرجع تخصصی تولید و عرضه مستقیم انواع ورمیکمپوست خالص، زئولیت معدنی، کود مایع ورمی‌تی و بستر کشت استاندارد با پشتیبانی فنی کارشناسان روستار و ارسال تضمینی به سراسر ایران.'
+                        'مرجع تخصصی تولید و عرضه مستقیم انواع ورمیکمپوست خالص، زئولیت معدنی، کود مایع ورمی‌تی و بستر کشت استاندارد با پشتیبانی فنی کارشناسان رُستار و ارسال تضمینی به سراسر ایران.'
                       }
                       onChange={(e) => setSettingsDraft((p) => ({ ...p, footerAboutText: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700"
@@ -2383,7 +2385,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   rows={2}
                   value={
                     settingsDraft.calculatorSectionSubtitle ||
-                    'پیشنهاد علمی روستار هماهنگ با موجودی لحظه‌ای فروشگاه'
+                    'پیشنهاد علمی رُستار هماهنگ با موجودی لحظه‌ای فروشگاه'
                   }
                   onChange={(e) =>
                     setSettingsDraft((p) => ({ ...p, calculatorSectionSubtitle: e.target.value }))
@@ -2529,7 +2531,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   <label className="block font-bold mb-1">عرض جغرافیایی (Latitude)</label>
                   <input
                     type="number"
-                    step="0.0001"
+                    step="any"
                     dir="ltr"
                     value={settingsDraft.workshopLat ?? 36.5644}
                     onChange={(e) =>
@@ -2542,7 +2544,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   <label className="block font-bold mb-1">طول جغرافیایی (Longitude)</label>
                   <input
                     type="number"
-                    step="0.0001"
+                    step="any"
                     dir="ltr"
                     value={settingsDraft.workshopLng ?? 59.1705}
                     onChange={(e) =>
@@ -2552,22 +2554,52 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   />
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const found = resolveCoords({
-                    province: settingsDraft.managerProvince || 'خراسان رضوی',
-                    city: settingsDraft.managerCity || 'گلبهار',
-                  });
-                  if (found) {
-                    setSettingsDraft((p) => ({ ...p, workshopLat: found.lat, workshopLng: found.lng }));
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const found = resolveCoords({
+                      province: settingsDraft.managerProvince || 'خراسان رضوی',
+                      city: settingsDraft.managerCity || 'گلبهار',
+                    });
+                    if (found) {
+                      setSettingsDraft((p) => ({ ...p, workshopLat: found.lat, workshopLng: found.lng }));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold cursor-pointer"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>دریافت خودکار مختصات شهر انتخاب‌شده</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowWeatherMapPicker((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold cursor-pointer transition ${
+                    showWeatherMapPicker
+                      ? 'bg-emerald-700 hover:bg-emerald-600 text-white'
+                      : 'bg-stone-100 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700'
+                  }`}
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  <span>{showWeatherMapPicker ? 'بستن نقشه انتخاب مختصات' : 'انتخاب مختصات از روی نقشه'}</span>
+                </button>
+              </div>
+              {showWeatherMapPicker && (
+                <InteractiveMapCoordPicker
+                  lat={settingsDraft.workshopLat ?? 36.5644}
+                  lng={settingsDraft.workshopLng ?? 59.1705}
+                  cityLabel={settingsDraft.managerCity || 'گلبهار'}
+                  onSelectCoords={(nextLat, nextLng) =>
+                    setSettingsDraft((p) => ({ ...p, workshopLat: nextLat, workshopLng: nextLng }))
                   }
-                }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-600 text-white font-bold cursor-pointer"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                <span>دریافت خودکار مختصات شهر انتخاب‌شده</span>
-              </button>
+                  onRequestCityCenter={() =>
+                    resolveCoords({
+                      province: settingsDraft.managerProvince || 'خراسان رضوی',
+                      city: settingsDraft.managerCity || 'گلبهار',
+                    })
+                  }
+                />
+              )}
             </div>
           )}
 
@@ -3109,7 +3141,7 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                   type="text"
                   value={
                     settingsDraft.blogSectionSubtitle ||
-                    'تدوین‌شده بر اساس منابع معتبر علمی و تجربه میدانی کارگاه روستار'
+                    'تدوین‌شده بر اساس منابع معتبر علمی و تجربه میدانی کارگاه رُستار'
                   }
                   onChange={(e) =>
                     setSettingsDraft((p) => ({ ...p, blogSectionSubtitle: e.target.value }))
@@ -3128,17 +3160,17 @@ export const AdminStorefrontLiveEditorModal: React.FC<AdminStorefrontLiveEditorM
                     const todayIso = new Date().toISOString().slice(0, 10);
                     setArticleDraft({
                       slug: `article-${Date.now().toString(36)}`,
-                      title: 'مقاله تخصصی جدید کارگاه روستار',
+                      title: 'مقاله تخصصی جدید کارگاه رُستار',
                       subtitle: 'راهنمای علمی و کاربردی برای کشاورزان و باغداران',
                       excerpt: 'چکیده کوتاه مقاله...',
                       categoryLabel: 'تغذیه خاک و کود آلی',
                       coverImage: 'img/products/vermicompost-grade-a.webp',
-                      coverAlt: 'مقاله تخصصی تغذیه خاک روستار',
+                      coverAlt: 'مقاله تخصصی تغذیه خاک رُستار',
                       publishedAt: '۱۴۰۵/۰۹/۰۸',
                       publishedDateIso: todayIso,
                       modifiedDateIso: todayIso,
                       readTimeMinutes: 5,
-                      authorName: 'تحریریه علمی روستار',
+                      authorName: 'تحریریه علمی رُستار',
                       sources: ['استاندارد ملی ISIRI 13724'],
                       plainSummary: ['خلاصه اجرایی شماره ۱'],
                       scientificAnalysis: ['تحلیل تخصصی علمی شماره ۱'],

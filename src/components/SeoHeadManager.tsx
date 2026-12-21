@@ -39,7 +39,7 @@ export const SeoHeadManager: React.FC<SeoHeadManagerProps> = ({
   faqItems,
   reviews = [],
 }) => {
-  const brandName = (storeSettings.storeName || storeSettings.workshopName || 'روستار').trim();
+  const brandName = (storeSettings.storeName || storeSettings.workshopName || 'رُستار').trim();
   const baseUrl = getCanonicalBaseUrl();
   const customOg = (storeSettings.seoOgImageUrl || '').trim();
   const ogDefaultImage =

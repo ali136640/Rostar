@@ -96,7 +96,7 @@ export const ADMIN_SECTION_REGISTRY: Record<AdminEditableSectionId, AdminSection
   footer_social_card: {
     id: 'footer_social_card',
     title: 'ویرایش کارت ویزیت شبکه‌های اجتماعی و کپی‌رایت کارت',
-    description: 'تیتر ستون، زیرعنوان کارت ویزیت، آیدی تلگرام، پیج اینستاگرام و متن © روستار',
+    description: 'تیتر ستون، زیرعنوان کارت ویزیت، آیدی تلگرام، پیج اینستاگرام و متن © رُستار',
   },
   footer_badges: {
     id: 'footer_badges',

@@ -1224,7 +1224,7 @@ export function attachGeminiLiveWebSocketServer(
         : '';
     const userLine = customerNameHint ? `\nنام مخاطب: ${customerNameHint}` : '';
 
-    const activeBrand = String(deps.getStoreName?.() || '').trim() || 'روستار';
+    const activeBrand = String(deps.getStoreName?.() || '').trim() || 'رُستار';
     const systemInstruction = isTranslateMode
       ? undefined
       : `شما کارشناس ارشد خاک‌شناسی، کودهای زیستی، ورمیکمپوست و باغبانی مجموعه «${activeBrand}» هستید.

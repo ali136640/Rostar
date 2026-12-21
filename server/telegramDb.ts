@@ -557,19 +557,24 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
     /صفری|گروه\s*تولیدی\s*(?:و\s*زیست[‌\s]*فناوری\s*)?مهندس/i.test(String(val || '').trim());
   const replaceLegacyTokens = (raw: string): string =>
     raw
-      .replace(/گروه\s*تولیدی\s*(?:و\s*)?زیست[‌\s]*فناوری\s*مهندس\s*صفری/g, 'روستار')
-      .replace(/گروه\s*زیست[‌\s]*فناوری\s*مهندس\s*صفری/g, 'روستار')
-      .replace(/کارگاه\s*تولیدی\s*ورمیکمپوست\s*صفری/g, 'روستار')
-      .replace(/(?:کارگاه|فروشگاه)\s*(?:مهندس\s*)?صفری/g, 'کارگاه روستار')
-      .replace(/ورمیکمپوست\s*(?:مهندس\s*)?صفری/g, 'ورمیکمپوست روستار')
-      .replace(/مهندس\s*صفری/g, 'روستار')
+      .replace(/گروه\s*تولیدی\s*(?:و\s*)?زیست[‌\s]*فناوری\s*مهندس\s*صفری/g, 'رُستار')
+      .replace(/گروه\s*زیست[‌\s]*فناوری\s*مهندس\s*صفری/g, 'رُستار')
+      .replace(/کارگاه\s*تولیدی\s*ورمیکمپوست\s*صفری/g, 'رُستار')
+      .replace(/(?:کارگاه|فروشگاه)\s*(?:مهندس\s*)?صفری/g, 'کارگاه رُستار')
+      .replace(/ورمیکمپوست\s*(?:مهندس\s*)?صفری/g, 'ورمیکمپوست رُستار')
+      .replace(/مهندس\s*صفری/g, 'رُستار')
+      .replace(/روستار/g, 'رُستار')
       .trim();
 
   if (isLegacyBrandStr(next.storeName)) {
-    next.storeName = 'روستار';
+    next.storeName = 'رُستار';
+  } else if (typeof next.storeName === 'string' && next.storeName.includes('روستار')) {
+    next.storeName = next.storeName.replace(/روستار/g, 'رُستار');
   }
   if (isLegacyBrandStr(next.workshopName)) {
-    next.workshopName = 'روستار';
+    next.workshopName = 'رُستار';
+  } else if (typeof next.workshopName === 'string' && next.workshopName.includes('روستار')) {
+    next.workshopName = next.workshopName.replace(/روستار/g, 'رُستار');
   }
   if (!next.storeName && next.workshopName) {
     next.storeName = next.workshopName;
@@ -592,12 +597,12 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
     'managerFullName',
     'salesAdvisorName',
   ]) {
-    if (typeof next[key] === 'string' && /صفری/.test(next[key])) {
+    if (typeof next[key] === 'string' && /صفری|روستار/.test(next[key])) {
       next[key] =
-        key === 'managerFullName'
+        key === 'managerFullName' && /صفری/.test(next[key])
           ? 'مهندس علی وفایی'
-          : key === 'agronomistName'
-          ? 'تیم تخصصی روستار'
+          : key === 'agronomistName' && /صفری/.test(next[key])
+          ? 'تیم تخصصی رُستار'
           : replaceLegacyTokens(next[key]);
     }
   }
@@ -2116,7 +2121,7 @@ export class TelegramCloudDatabaseService {
             ? `🆕 تصاویر جدید بارگذاری‌شده (یک‌بار): ${uploadedCount} | کل رسانه آرشیو: ${Object.keys(payloadToUpload.mediaBySha).length}`
             : `📄 حالت پشتیبان فشرده (Gzip ${kbGz}KB از ${kbRaw}KB) بدون آپلود مجدد عکس/صوت`;
         const captionBrand = String(
-          payloadToUpload.settings?.storeName || payloadToUpload.settings?.workshopName || 'روستار'
+          payloadToUpload.settings?.storeName || payloadToUpload.settings?.workshopName || 'رُستار'
         ).trim();
         const caption =
           `🗄️ نسخه کامل پایگاه داده ${captionBrand}\n` +

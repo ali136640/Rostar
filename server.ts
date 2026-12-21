@@ -580,10 +580,10 @@ function getLiveStoreName(): string {
   try {
     const boot = telegramCloudDb.getPublicBootstrapPayload(0) as Record<string, any>;
     const raw = String(boot?.settings?.storeName || boot?.settings?.workshopName || '').trim();
-    if (!raw || /صفری|گروه\s*تولیدی.*مهندس/i.test(raw)) return 'روستار';
+    if (!raw || /صفری|گروه\s*تولیدی.*مهندس/i.test(raw)) return 'رُستار';
     return raw;
   } catch {
-    return 'روستار';
+    return 'رُستار';
   }
 }
 
@@ -645,7 +645,7 @@ const APP_AI_MODEL_CATALOG = [
     role: 'موتور اصلی نگارش کپشن، پست تلگرام، چت مشاور و طراحی بصری فروشگاه',
     isFree: false,
     capability: 'text',
-    usageAreas: ['استودیو محتوا', 'مشاور باغبانی روستار', 'طراح تصویر', 'اسکریپت صوتی'],
+    usageAreas: ['استودیو محتوا', 'مشاور باغبانی رُستار', 'طراح تصویر', 'اسکریپت صوتی'],
   },
   {
     id: 'gemini:gemini-4-live',
@@ -1046,7 +1046,7 @@ async function generateTextUnified(params: {
 
 // Expert Agronomist & Fertilizer Specialist Persona System Instruction
 function buildVermiHorticultureExpertInstruction(brandName: string): string {
-  const brand = String(brandName || '').trim() || 'روستار';
+  const brand = String(brandName || '').trim() || 'رُستار';
   return `
 شما «متخصص ارشد خاک‌شناسی، باغبانی، تغذیه گیاهی و فرمولاسیون کودهای زیستی مجموعه ${brand}» هستید.
 شما بالاترین سطح تخصص علمی و تجربیات میدانی را در موارد زیر دارا می‌باشید:

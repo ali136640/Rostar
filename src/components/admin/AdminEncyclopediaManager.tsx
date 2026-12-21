@@ -19,6 +19,12 @@ const COVER_IMAGE_OPTIONS = [
   { label: 'زئولیت شکری کشاورزی', value: 'img/products/agricultural-zeolite.webp' },
   { label: 'توده زنده کرم ایزینیا فتیدا', value: 'img/products/live-worm-starter.webp' },
   { label: 'برگه کنترل کیفیت آزمایشگاهی', value: 'img/products/lab-quality-analysis.webp' },
+  { label: 'چالکود باغ پسته و انار', value: 'img/encyclopedia/orchard-chalkood.jpg' },
+  { label: 'مزرعه زعفران و زرشک خراسان', value: 'img/encyclopedia/saffron-barberry.jpg' },
+  { label: 'میکروبیوم خاک و ریشه فعال', value: 'img/encyclopedia/soil-microbiome.jpg' },
+  { label: 'گلخانه مدرن و آبیاری قطره‌ای', value: 'img/encyclopedia/greenhouse-drip.jpg' },
+  { label: 'بستر پرورش کرم ایزینیا فتیدا', value: 'img/encyclopedia/vermi-reactor.jpg' },
+  { label: 'تعویض خاک گیاهان آپارتمانی', value: 'img/encyclopedia/houseplant-potting.jpg' },
 ];
 
 const EMPTY_FORM = {
@@ -30,7 +36,7 @@ const EMPTY_FORM = {
   coverImage: 'img/products/vermicompost-grade-a.webp',
   coverAlt: '',
   readTimeMinutes: 5,
-  authorName: 'تحریریه علمی روستار',
+  authorName: 'تحریریه علمی رُستار',
   plainSummaryText: '',
   scientificAnalysisText: '',
   sourcesText: '',
@@ -143,6 +149,7 @@ export const AdminEncyclopediaManager: React.FC<AdminEncyclopediaManagerProps> =
       sources,
       plainSummary,
       scientificAnalysis,
+      sections: existingCustom?.sections || baseDefault?.sections,
       relatedProductIds: form.relatedProductIds,
       isCustom: !defaultSlugs.has(slug),
     };

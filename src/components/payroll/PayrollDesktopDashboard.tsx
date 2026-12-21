@@ -189,7 +189,7 @@ export const PayrollDesktopDashboard: React.FC<PayrollDesktopDashboardProps> = (
   laborLawConfig,
   payrollPeriod,
   monthlyProductionCapacityKg = 25600,
-  workshopName = 'روستار',
+  workshopName = 'رُستار',
   onUpdatePayrollState,
   onCloseModal,
 }) => {

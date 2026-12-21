@@ -721,7 +721,7 @@ export function TelegramBotManagerPanel({
     }
   };
 
-  const workshopDisplayName = settings.storeName || settings.workshopName || 'فروشگاه روستار';
+  const workshopDisplayName = settings.storeName || settings.workshopName || 'فروشگاه رُستار';
   const effectiveBotWebAppBase = normalizeBaseUrl(
     webAppUrlInput || savedWebAppUrl || status?.webAppUrl
   );

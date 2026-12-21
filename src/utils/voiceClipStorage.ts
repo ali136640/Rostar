@@ -253,7 +253,7 @@ export function buildProductSpecificVoiceScript(prod: StoreProduct): string {
       'این کرم‌های خاکی زنده به همراه بستر مادری غنی و کوکون فراوان با بسته‌بندی هوادهی‌شده به صورت زنده به سراسر کشور ارسال می‌شوند.',
   };
 
-  const brandName = 'روستار';
+  const brandName = 'رُستار';
   const closingGuidance =
     catSpecificTip[prod.category] ||
     (cleanDesc ? cleanDesc.split('۔')[0].split('.')[0] + '.' : `هم‌اکنون با تضمین کیفیت مستقیم از کارگاه ${brandName} قابل سفارش است.`);
@@ -276,14 +276,14 @@ export function buildProductSpecificVoiceScriptWithBrand(
   prod: StoreProduct,
   storeName?: string
 ): string {
-  const brand = String(storeName || 'روستار').trim() || 'روستار';
+  const brand = String(storeName || 'رُستار').trim() || 'رُستار';
   return buildProductSpecificVoiceScript(prod)
-    .replace(/فروشگاه روستار/g, brand.startsWith('فروشگاه') ? brand : `فروشگاه ${brand}`)
-    .replace(/کارگاه روستار/g, brand.startsWith('کارگاه') ? brand : `کارگاه ${brand}`);
+    .replace(/فروشگاه رُستار/g, brand.startsWith('فروشگاه') ? brand : `فروشگاه ${brand}`)
+    .replace(/کارگاه رُستار/g, brand.startsWith('کارگاه') ? brand : `کارگاه ${brand}`);
 }
 
 export function buildTipVoiceScript(tip: GoldenTipItem, storeName?: string): string {
-  const brand = String(storeName || 'روستار').trim() || 'روستار';
+  const brand = String(storeName || 'رُستار').trim() || 'رُستار';
   const workshopPhrase = brand.startsWith('کارگاه') ? brand : `کارگاه ${brand}`;
   const stepsText = tip.steps.slice(0, 3).join(' سپس ');
   return [
@@ -1154,16 +1154,18 @@ export function buildPersianVoiceDownloadName(
 
 export function sanitizeDownloadFileSegment(
   rawName: string,
-  fallback = 'صوت-کارگاه-روستار',
+  fallback = 'صوت-کارگاه-رُستار',
   maxLength = 72
 ): string {
   const cleanFallback =
     stripInvisibleAndNormalizeText(fallback)
+      .replace(/[\u064B-\u065F\u0670]/g, '')
       .replace(/[^\u0621-\u064A\u0660-\u0669\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06F0-\u06F9a-zA-Z0-9_-]+/g, '-')
       .replace(/-+/g, '-')
       .replace(/^[.\-_]+|[.\-_]+$/g, '') || 'safari-audio';
 
   const sanitized = stripInvisibleAndNormalizeText(rawName || '')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
     // Whitelist strictly safe Persian/Arabic base letters, digits, ASCII alphanumerics, '-', '_'
     .replace(/[^\u0621-\u064A\u0660-\u0669\u067E\u0686\u0698\u06A9\u06AF\u06CC\u06F0-\u06F9a-zA-Z0-9_-]+/g, '-')
     .replace(/-+/g, '-')
@@ -1296,7 +1298,7 @@ export function downloadVoiceClipAudio(
   optionalFolderPrefix?: string
 ): string {
   const { mime, ext } = base64AudioToBlob(clip.audioBase64, clip.mimeType || 'audio/mpeg');
-  const safeBase = sanitizeDownloadFileSegment(fileBaseName, 'صوت-کارگاه-روستار', 72);
+  const safeBase = sanitizeDownloadFileSegment(fileBaseName, 'صوت-کارگاه-رُستار', 72);
   const prefix = optionalFolderPrefix
     ? sanitizeDownloadFileSegment(optionalFolderPrefix, '', 36)
     : '';

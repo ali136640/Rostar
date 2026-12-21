@@ -44,7 +44,7 @@ export function normalizeWorkshopState(raw: Partial<WorkshopAppState> | null | u
   const parsed = raw || {};
   const signatories = { ...DEFAULT_SIGNATORIES, ...(parsed.signatories || {}) };
   if (!signatories.workshopName || signatories.workshopName.includes('پارس') || signatories.workshopName.includes('صفری')) {
-    signatories.workshopName = 'روستار';
+    signatories.workshopName = 'رُستار';
   }
 
   return {

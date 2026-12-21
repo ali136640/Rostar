@@ -356,12 +356,12 @@ function buildNormalizedSnapshot(raw: any): FullAppBackupSnapshot {
         : `بک‌آپ کامل سامانه (${createdAtFa})`,
     summary: {
       workshopName:
-        raw?.summary?.workshopName || normalizedSettings.workshopName || 'روستار',
+        raw?.summary?.workshopName || normalizedSettings.workshopName || 'رُستار',
       pwaAppName:
         raw?.summary?.pwaAppName ||
         normalizedSettings.pwaAppName ||
         normalizedSettings.workshopName ||
-        'فروشگاه روستار',
+        'فروشگاه رُستار',
       hasLogo: Boolean(
         normalizedSettings.appLogoDataUrl || normalizedSettings.pwaAppIconDataUrl
       ),
@@ -591,8 +591,8 @@ export async function createFullAppBackupWithVoices(
     createdAtFa,
     label: (customLabel || `بک‌آپ کامل سامانه (${createdAtFa})`).trim(),
     summary: {
-      workshopName: settings.workshopName || 'روستار',
-      pwaAppName: settings.pwaAppName || settings.workshopName || 'فروشگاه روستار',
+      workshopName: settings.workshopName || 'رُستار',
+      pwaAppName: settings.pwaAppName || settings.workshopName || 'فروشگاه رُستار',
       hasLogo: Boolean(settings.appLogoDataUrl || settings.pwaAppIconDataUrl),
       productOverridesCount: Object.keys(productOverrides).length,
       ordersCount: orders.length,
@@ -662,8 +662,8 @@ export function createLocalAppBackup(
     createdAtFa,
     label: (customLabel || `بک‌آپ کامل سامانه (${createdAtFa})`).trim(),
     summary: {
-      workshopName: settings.workshopName || 'روستار',
-      pwaAppName: settings.pwaAppName || settings.workshopName || 'فروشگاه روستار',
+      workshopName: settings.workshopName || 'رُستار',
+      pwaAppName: settings.pwaAppName || settings.workshopName || 'فروشگاه رُستار',
       hasLogo: Boolean(settings.appLogoDataUrl || settings.pwaAppIconDataUrl),
       productOverridesCount: Object.keys(productOverrides).length,
       ordersCount: orders.length,
@@ -839,7 +839,7 @@ export function downloadBackupZipBundle(snapshot: FullAppBackupSnapshot): void {
     createdAtFa: normalized.createdAtFa,
     summary: normalized.summary,
     voiceArchiveFilesCount: voiceManifestEntries.length,
-    note: 'فایل پشتیبان جامع سامانه روستار همراه با آخرین آرشیو صوتی استودیو ویس — قابل بازیابی در پنل مدیریت',
+    note: 'فایل پشتیبان جامع سامانه رُستار همراه با آخرین آرشیو صوتی استودیو ویس — قابل بازیابی در پنل مدیریت',
   };
 
   const zipEntries: ZipBundleEntry[] = [
@@ -1022,7 +1022,7 @@ export function parseUploadedBackupJson(rawText: string): FullAppBackupSnapshot 
     Boolean(parsed?.settings && (parsed?.workshopState || parsed?.workshop));
 
   if (!isFormatA && !isFormatB) {
-    throw new Error('فایل انتخاب‌شده یک بک‌آپ کامل معتبر سامانه روستار نیست.');
+    throw new Error('فایل انتخاب‌شده یک بک‌آپ کامل معتبر سامانه رُستار نیست.');
   }
 
   return buildNormalizedSnapshot(parsed);

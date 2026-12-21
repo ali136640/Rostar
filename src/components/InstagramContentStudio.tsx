@@ -766,7 +766,7 @@ export function InstagramContentStudio({
         hook3Sec: targetContent.hook3Sec,
         carouselSlides: targetContent.carouselSlides,
         instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'rostar.store',
-        workshopName: settings.storeName || settings.workshopName || 'روستار',
+        workshopName: settings.storeName || settings.workshopName || 'رُستار',
         botUsername: settings.telegramBotUsername || 'rostarbot',
         productPriceNote: priceNote,
         coverImageUrl: overrideCoverUrl !== undefined ? overrideCoverUrl : effectiveCoverImageUrl,
@@ -972,7 +972,7 @@ export function InstagramContentStudio({
           format,
           tone,
           instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'rostar.store',
-          workshopName: settings.storeName || settings.workshopName || 'روستار',
+          workshopName: settings.storeName || settings.workshopName || 'رُستار',
           botUsername: settings.telegramBotUsername || 'rostarbot',
           productPriceNote,
           preferredProvider: aiTextProvider,
@@ -1153,7 +1153,7 @@ export function InstagramContentStudio({
         reelVideoScript: generated.reelVideoScript,
         carouselSlides: generated.carouselSlides,
         instagramHandle: instagramUsername.replace(/^@+/, '').trim() || 'rostar.store',
-        workshopName: settings.storeName || settings.workshopName || 'روستار',
+        workshopName: settings.storeName || settings.workshopName || 'رُستار',
         botUsername: settings.telegramBotUsername || 'rostarbot',
         coverImageUrl: effectiveCoverImageUrl || undefined,
         narrationAudioBase64,
@@ -2364,7 +2364,7 @@ export function InstagramContentStudio({
                             @{instagramUsername.replace(/^@+/, '') || 'rostar.store'}
                           </div>
                           <div className="text-[10px] text-stone-500 truncate max-w-[180px]">
-                            {settings.storeName || settings.workshopName || 'روستار'}
+                            {settings.storeName || settings.workshopName || 'رُستار'}
                           </div>
                         </div>
                       </div>
@@ -3088,9 +3088,9 @@ export function InstagramContentStudio({
                           publishedDateIso: nowIso,
                           modifiedDateIso: nowIso,
                           readTimeMinutes: 4,
-                          authorName: settings.agronomistName || settings.storeName || settings.workshopName || 'تحریریه علمی روستار',
+                          authorName: settings.agronomistName || settings.storeName || settings.workshopName || 'تحریریه علمی رُستار',
                           sources: [
-                            `تجربه فنی و تولیدات ${settings.storeName || settings.workshopName || 'روستار'}`,
+                            `تجربه فنی و تولیدات ${settings.storeName || settings.workshopName || 'رُستار'}`,
                           ],
                           plainSummary:
                             slides.length > 0

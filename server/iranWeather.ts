@@ -708,7 +708,7 @@ function buildLiveWeatherVoiceScript(params: {
   advisories: Array<{ title: string; detail: string; category: string }>;
   storeName?: string;
 }): string {
-  const brand = String(params.storeName || '').trim() || 'روستار';
+  const brand = String(params.storeName || '').trim() || 'رُستار';
   const sprayAdv = params.advisories.find((a) => a.category === 'spraying');
   const irrigAdv = params.advisories.find((a) => a.category === 'irrigation');
   const pestAdv = params.advisories.find((a) => a.category === 'pest_disease');
@@ -877,7 +877,7 @@ export function registerIranWeatherRoutes(
       const activeStoreName =
         String(req.query.storeName || '').trim() ||
         String(deps?.getStoreName?.() || '').trim() ||
-        'روستار';
+        'رُستار';
 
       const resolved = await resolveIranLocation(rawProvince, rawCity);
       const cacheKey = `${resolved.lat.toFixed(2)},${resolved.lon.toFixed(2)}:${resolved.provinceLabel}:${resolved.cityLabel}`;

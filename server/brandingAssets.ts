@@ -81,13 +81,13 @@ export function resolveBrandingMetadata(
 
   const rawCandidate = String(merged.storeName || merged.workshopName || '').trim();
   const isLegacyBrand = /صفری|گروه\s*تولیدی.*مهندس/i.test(rawCandidate);
-  const workshopName = rawCandidate && !isLegacyBrand ? rawCandidate : 'روستار';
+  const workshopName = rawCandidate && !isLegacyBrand ? rawCandidate : 'رُستار';
   const rawPwaName = String(merged.pwaAppName || '').trim();
   const cleanPwaName = rawPwaName && !/صفری/.test(rawPwaName) ? rawPwaName : '';
   const appName = cleanPwaName || workshopName;
-  const shortNameSource = cleanPwaName || workshopName || 'روستار';
-  const shortName = shortNameSource.slice(0, 24).trim() || 'روستار';
-  const appleTitle = appName.slice(0, 30).trim() || 'روستار';
+  const shortNameSource = cleanPwaName || workshopName || 'رُستار';
+  const shortName = shortNameSource.slice(0, 24).trim() || 'رُستار';
+  const appleTitle = appName.slice(0, 30).trim() || 'رُستار';
   const rawSeoDesc = String(merged.seoDefaultDescription || '').trim();
   const rawTagline = String(merged.appTagline || '').trim();
   const description =

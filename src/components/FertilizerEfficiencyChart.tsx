@@ -100,7 +100,7 @@ export const FertilizerEfficiencyChart: React.FC<FertilizerEfficiencyChartProps>
   growthStage,
   treeAgeYears,
   unitsCount,
-  storeName = 'روستار',
+  storeName = 'رُستار',
   isMobilePreview = false,
 }) => {
   const [viewMode, setViewMode] = useState<ChartViewMode>('efficiency');

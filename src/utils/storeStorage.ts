@@ -117,7 +117,7 @@ function mergeAndCacheGoldenTips(
   return merged;
 }
 
-export const DEFAULT_BRAND_NAME = 'روستار';
+export const DEFAULT_BRAND_NAME = 'رُستار';
 
 const LEGACY_WORKSHOP_NAME_RE =
   /^(?:گروه\s*(?:تولیدی\s*(?:و\s*)?)?زیست[\u200c\s]*فناوری\s*(?:مهندس\s*)?صفری|گروه\s*مهندس\s*صفری|کارگاه\s*(?:مرکزی\s*)?(?:مهندس\s*)?صفری|فروشگاه\s*(?:کود\s*)?(?:مهندس\s*)?صفری|گروه\s*تولیدی\s*و\s*زیست[\u200c\s]*فناوری)$/;
@@ -150,6 +150,7 @@ export function applyDynamicStoreBrand(
     .replace(/(?:آزمایشگاهی|تضمینی|کیفیت|کارگاه|فروشگاه|صادراتی)\s+صفری/g, (m) =>
       m.replace('صفری', brand)
     )
+    .replace(/روستار/g, 'رُستار')
     .replace(/(کارگاه|فروشگاه)\s+\1\s+/g, '$1 ');
 }
 
@@ -1489,6 +1490,7 @@ function cleanLegacyTermsInText(val?: string): string | undefined {
     .replace(/از\s*کارخانه/g, 'از کارگاه')
     .replace(/کل\s*کارخانه/g, 'کل مجموعه')
     .replace(/کارخانه/g, 'کارگاه')
+    .replace(/روستار/g, 'رُستار')
     .replace(/\s*رسمی\s*/g, ' ')
     .replace(/\s{2,}/g, ' ')
     .trim();

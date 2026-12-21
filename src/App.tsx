@@ -463,7 +463,7 @@ export default function App() {
     storeSettings.storeName ||
     storeSettings.workshopName ||
     signatories.workshopName ||
-    'روستار'
+    'رُستار'
   ).trim();
   const pwaInstalledName = (storeSettings.pwaAppName || resolvedBrandName).trim();
 
@@ -541,9 +541,9 @@ export default function App() {
           : 'image/png';
       const manifestData = {
         id: pageBaseHref,
-        name: pwaInstalledName || 'روستار',
-        short_name: pwaInstalledName.slice(0, 24) || 'روستار',
-        description: storeSettings.appTagline || 'فروشگاه آنلاین کود آلی و ورمیکمپوست روستار',
+        name: pwaInstalledName || 'رُستار',
+        short_name: pwaInstalledName.slice(0, 24) || 'رُستار',
+        description: storeSettings.appTagline || 'فروشگاه آنلاین کود آلی و ورمیکمپوست رُستار',
         theme_color: '#064e3b',
         background_color: '#064e3b',
         display: 'standalone',

@@ -59,7 +59,7 @@ export function StoreSealBadge({
   const colorKey = settings.invoiceSealColor || '#065f46';
   const palette = SEAL_PALETTE[colorKey] || SEAL_PALETTE['#065f46'];
 
-  const sealTitle = (settings.invoiceSealTitle || settings.storeName || settings.workshopName || 'روستار').trim();
+  const sealTitle = (settings.invoiceSealTitle || settings.storeName || settings.workshopName || 'رُستار').trim();
   const sealSubtitle = (settings.invoiceSealSubtitle || 'مهر معتبر تایید فروش و بارگیری').trim();
   const showIsiri = isIsiriStandardVisible(settings);
   const rawSealCode = (

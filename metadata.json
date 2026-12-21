@@ -1,6 +1,6 @@
 {
-  "name": "Rostar - روستار | سامانه فروشگاه و تولید ورمیکمپوست",
-  "description": "فروشگاه آنلاین و سامانه جامع کارگاه زیست‌فناوری روستار (Rostar)",
+  "name": "Rostar - رُستار | سامانه فروشگاه و تولید ورمیکمپوست",
+  "description": "فروشگاه آنلاین و سامانه جامع کارگاه زیست‌فناوری رُستار (Rostar)",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

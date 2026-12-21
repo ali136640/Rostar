@@ -182,7 +182,7 @@ export async function renderInstagramPostSlides(
   const coverImg = input.coverImageUrl ? await loadImageElement(input.coverImageUrl) : null;
   const cleanHandle = (input.instagramHandle || 'rostar.store').replace(/^@+/, '');
   const cleanBot = (input.botUsername || 'rostarbot').replace(/^@+/, '');
-  const cleanWorkshop = (input.workshopName || 'روستار').trim();
+  const cleanWorkshop = (input.workshopName || 'رُستار').trim();
 
   const slideContents: Array<{
     badge: string;
@@ -472,7 +472,7 @@ export async function renderInstagramReelVideo(
 
   const cleanHandle = (input.instagramHandle || 'rostar.store').replace(/^@+/, '');
   const cleanBot = (input.botUsername || 'rostarbot').replace(/^@+/, '');
-  const cleanWorkshop = (input.workshopName || 'روستار').trim();
+  const cleanWorkshop = (input.workshopName || 'رُستار').trim();
 
   const renderFrame = (elapsedMs: number) => {
     const progress = Math.min(1, elapsedMs / (durationSec * 1000));

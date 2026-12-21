@@ -1124,7 +1124,7 @@ class TelegramStoreBotService {
       this.snapshot.settings.workshopName?.trim() ||
       '';
     if (!raw || /صفری|گروه\s*تولیدی.*مهندس/i.test(raw)) {
-      return 'روستار';
+      return 'رُستار';
     }
     return raw;
   }

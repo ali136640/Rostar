@@ -362,7 +362,7 @@ export const GeminiLiveVoicePanel: React.FC<GeminiLiveVoicePanelProps> = ({
               {subtitle ||
                 (mode === 'translate'
                   ? 'ترجمه گفتار به گفتار زنده با حفظ لحن و رونوشت دوطرفه برای صادرات و مشتریان چندزبانه'
-                  : 'مکالمه صوتی مستقیم و لحظه‌ای با مشاور هوشمند روستار با قابلیت قطع و پاسخ فوری')}
+                  : 'مکالمه صوتی مستقیم و لحظه‌ای با مشاور هوشمند رُستار با قابلیت قطع و پاسخ فوری')}
             </p>
           </div>
         </div>
@@ -613,7 +613,7 @@ export const GeminiLiveVoicePanel: React.FC<GeminiLiveVoicePanelProps> = ({
                       ? '🎙️ گفتار مبدا'
                       : t.role === 'translated'
                       ? `🌐 ترجمه صوتی (${selectedLangObj?.nativeLabel || targetLang})`
-                      : '🌿 پاسخ صوتی مشاور روستار'}
+                      : '🌿 پاسخ صوتی مشاور رُستار'}
                   </span>
                   <span className="font-mono">{t.timestamp}</span>
                 </div>
@@ -667,7 +667,7 @@ export const GeminiLiveVoicePanel: React.FC<GeminiLiveVoicePanelProps> = ({
                 type="text"
                 value={dubSourceText}
                 onChange={(e) => setDubSourceText(e.target.value)}
-                placeholder="مثال: ورمیکمپوست خالص روستار مناسب صادرات به باغداران..."
+                placeholder="مثال: ورمیکمپوست خالص رُستار مناسب صادرات به باغداران..."
                 className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-xs"
               />
             </div>

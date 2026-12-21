@@ -502,6 +502,9 @@ export interface EncyclopediaArticleItem {
     heading: string;
     paragraphs: string[];
     bullets?: string[];
+    image?: string;
+    imageAlt?: string;
+    imageCaption?: string;
   }[];
   relatedProductIds: string[];
   isCustom?: boolean;

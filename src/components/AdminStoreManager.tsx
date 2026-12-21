@@ -1409,9 +1409,9 @@ export function AdminStoreManager({
   const [customDownloadPathInput, setCustomDownloadPathInput] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('safari_admin_voice_save_path_v1');
-      return !saved || /صفری/.test(saved) ? 'صوت-کارگاه-روستار' : saved;
+      return !saved || /صفری/.test(saved) ? 'صوت-کارگاه-رُستار' : saved;
     } catch {
-      return 'صوت-کارگاه-روستار';
+      return 'صوت-کارگاه-رُستار';
     }
   });
   const [organizeByCategoryFolders, setOrganizeByCategoryFolders] = useState<boolean>(true);
@@ -2597,7 +2597,7 @@ export function AdminStoreManager({
     setDownloadPathModalNotice(null);
 
     try {
-      localStorage.setItem('safari_admin_voice_save_path_v1', customDownloadPathInput.trim() || 'صوت-کارگاه-روستار');
+      localStorage.setItem('safari_admin_voice_save_path_v1', customDownloadPathInput.trim() || 'صوت-کارگاه-رُستار');
     } catch {
       // ignore
     }
@@ -4258,7 +4258,7 @@ export function AdminStoreManager({
       const snap = parseUploadedBackupJson(rawText);
       await handleRestoreLocalBackup(snap);
     } catch (err) {
-      setBackupErrorMsg(err instanceof Error ? err.message : 'فایل انتخاب‌شده یک بک‌آپ معتبر سیستم روستار نیست.');
+      setBackupErrorMsg(err instanceof Error ? err.message : 'فایل انتخاب‌شده یک بک‌آپ معتبر سیستم رُستار نیست.');
     }
   };
 
@@ -5183,7 +5183,7 @@ export function AdminStoreManager({
                   type="text"
                   value={settings.storeName ?? settings.workshopName}
                   onChange={(e) => handleSettingChange('storeName', e.target.value)}
-                  placeholder="مثال: فروشگاه و کارگاه روستار"
+                  placeholder="مثال: فروشگاه و کارگاه رُستار"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 font-bold text-stone-900 dark:text-stone-100"
                 />
               </div>
@@ -6239,7 +6239,7 @@ export function AdminStoreManager({
                               type="text"
                               value={settings.invoiceSealTitle ?? settings.workshopName}
                               onChange={(e) => handleSettingChange('invoiceSealTitle', e.target.value)}
-                              placeholder="روستار"
+                              placeholder="رُستار"
                               className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-xs"
                             />
                           </div>
@@ -6487,7 +6487,7 @@ export function AdminStoreManager({
                       className="w-14 h-14 rounded-2xl object-cover border border-stone-200 dark:border-stone-700 shadow-sm bg-emerald-950"
                     />
                     <span className="text-[10px] font-bold text-stone-800 dark:text-stone-200 max-w-[100px] truncate text-center">
-                      {(settings.pwaAppName || activeStoreName || 'ورمیکمپوست روستار').slice(0, 24)}
+                      {(settings.pwaAppName || activeStoreName || 'ورمیکمپوست رُستار').slice(0, 24)}
                     </span>
                   </div>
 
@@ -6502,7 +6502,7 @@ export function AdminStoreManager({
                         maxLength={60}
                         value={settings.pwaAppName || ''}
                         onChange={(e) => handleSettingChange('pwaAppName', e.target.value)}
-                        placeholder="مثال: ورمیکمپوست روستار"
+                        placeholder="مثال: ورمیکمپوست رُستار"
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-sky-300 dark:border-sky-700"
                       />
                     </div>
@@ -6718,14 +6718,14 @@ export function AdminStoreManager({
                       <FieldHelpTooltip
                         title="الگوی تگ title صفحات"
                         text="از متغیر {title} برای جای‌گذاری نام محصول، مقاله یا صفحه جاری استفاده کنید."
-                        example="{title} | روستار"
+                        example="{title} | رُستار"
                       />
                     </label>
                     <input
                       type="text"
                       value={settings.seoTitleTemplate ?? ''}
                       onChange={(e) => handleSettingChange('seoTitleTemplate', e.target.value)}
-                      placeholder="{title} | روستار"
+                      placeholder="{title} | رُستار"
                       className="w-full px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700"
                     />
                   </div>
@@ -6749,7 +6749,7 @@ export function AdminStoreManager({
                       <span>کلمات کلیدی سئو (Meta Keywords)</span>
                       <FieldHelpTooltip
                         title="کلیدواژه‌های تخصصی"
-                        text="کلمات اصلی جستجوی مشتریان را با ویرگول انگلیسی یا فارسی جدا کنید (مثل ورمی‌کمپوست، زئولیت، روستار)."
+                        text="کلمات اصلی جستجوی مشتریان را با ویرگول انگلیسی یا فارسی جدا کنید (مثل ورمی‌کمپوست، زئولیت، رُستار)."
                       />
                     </label>
                     <input
@@ -9438,7 +9438,7 @@ export function AdminStoreManager({
                         type="text"
                         value={githubCommitMessageInput}
                         onChange={(e) => setGithubCommitMessageInput(e.target.value)}
-                        placeholder="پیام کامیت اختیاری (مثال: بروزرسانی جدید فروشگاه روستار)"
+                        placeholder="پیام کامیت اختیاری (مثال: بروزرسانی جدید فروشگاه رُستار)"
                         className="flex-1 px-3 py-1.5 rounded-lg bg-white dark:bg-stone-900 border border-amber-300 dark:border-amber-700 text-stone-800 dark:text-stone-100 text-[11px]"
                       />
                       <div className="flex items-center gap-2 shrink-0 flex-wrap">
@@ -12680,7 +12680,7 @@ export function AdminStoreManager({
                             type="text"
                             value={aiImagePrompt}
                             onChange={(e) => setAiImagePrompt(e.target.value)}
-                            placeholder="مثال: نور استودیویی گرم + برچسب درجه ۱ صادراتی روستار"
+                            placeholder="مثال: نور استودیویی گرم + برچسب درجه ۱ صادراتی رُستار"
                             className="w-full px-2.5 py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-[11px]"
                           />
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -14578,7 +14578,7 @@ export function AdminStoreManager({
                   type="text"
                   value={customDownloadPathInput}
                   onChange={(e) => setCustomDownloadPathInput(e.target.value)}
-                  placeholder="مثلاً: صوت-کارگاه-روستار"
+                  placeholder="مثلاً: صوت-کارگاه-رُستار"
                   className="w-full px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 text-xs font-semibold"
                 />
                 <p className="text-[10px] text-stone-400 mt-1">

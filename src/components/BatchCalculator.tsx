@@ -1293,7 +1293,7 @@ export const BatchCalculator: React.FC<BatchCalculatorProps> = ({
           <div>
             <div className="flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-400 mb-1.5">
               <Sparkles className="w-4 h-4" />
-              <span>سامانه مهندسی تولید، فایل مجزای هر کالا و بهای تمام‌شده کارگاه روستار</span>
+              <span>سامانه مهندسی تولید، فایل مجزای هر کالا و بهای تمام‌شده کارگاه رُستار</span>
             </div>
             <h1 className="text-2xl lg:text-3xl font-extrabold text-stone-900 dark:text-stone-50 tracking-tight">
               فایل مجزای تولید هر کالا، بچ‌های دوره و برآورد قیمت نهایی

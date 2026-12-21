@@ -72,7 +72,7 @@ export function normalizeGoldenTipItem(raw: Partial<GoldenTipItem> & { id?: stri
     bestSeason: String(raw.bestSeason || meta.season).trim(),
     recommendedProductId: String(raw.recommendedProductId || 'prod-vermicompost-grade-a').trim(),
     recommendedProductLabel: String(
-      raw.recommendedProductLabel || 'ورمیکمپوست درجه ۱ صادراتی روستار'
+      raw.recommendedProductLabel || 'ورمیکمپوست درجه ۱ صادراتی رُستار'
     ).trim(),
   };
 }
@@ -104,7 +104,7 @@ export function reconstructGoldenTipFromVoiceRecord(rec: {
       commonMistake: 'مصرف بیش از اندازه یا عدم بررسی رطوبت خاک',
       bestSeason: meta.season,
       recommendedProductId: 'prod-vermicompost-grade-a',
-      recommendedProductLabel: 'ورمیکمپوست درجه ۱ صادراتی روستار',
+      recommendedProductLabel: 'ورمیکمپوست درجه ۱ صادراتی رُستار',
     };
   }
 
@@ -125,7 +125,7 @@ export function reconstructGoldenTipFromVoiceRecord(rec: {
     commonMistake: m[6].trim(),
     bestSeason: meta.season,
     recommendedProductId: 'prod-vermicompost-grade-a',
-    recommendedProductLabel: 'ورمیکمپوست درجه ۱ صادراتی روستار',
+    recommendedProductLabel: 'ورمیکمپوست درجه ۱ صادراتی رُستار',
   };
 }
 

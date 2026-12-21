@@ -38,6 +38,7 @@ import type { LegalPageKey } from '../utils/hashRouter';
 import { IRAN_PROVINCES } from '../data/iranCities';
 import { resolveCoords } from '../data/iranCityCoords';
 import { evaluateSmartShipping } from '../utils/shippingEngine';
+import { applyImageFallback } from '../utils/apiBase';
 import { AdminSectionEditButton, type AdminEditTargetContext } from './admin/AdminSectionEditButton';
 
 // -----------------------------------------------------------------------------
@@ -811,15 +812,24 @@ export const LegalTrustViews: React.FC<{
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2 pt-1">
-                  <a
-                    href="https://t.me/rostarbot"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>ربات تلگرام @rostarbot</span>
-                  </a>
+                  {(() => {
+                    const rawBot = String(storeSettings.telegramBotUsername || '').replace(/^@+/, '').trim();
+                    const contactBotUsername =
+                      rawBot && rawBot.toLowerCase() !== 'rostarbot' && rawBot.toLowerCase() !== 'fertilierstorebot'
+                        ? rawBot
+                        : 'Rostar051bot';
+                    return (
+                      <a
+                        href={`https://t.me/${contactBotUsername}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        <span>ربات تلگرام @{contactBotUsername}</span>
+                      </a>
+                    );
+                  })()}
                   <a
                     href="https://www.instagram.com/rostar.store/"
                     target="_blank"
@@ -992,15 +1002,37 @@ export const BlogSectionView: React.FC<{
   canAdminEdit,
   onAdminEditSection,
 }) => {
+  const [selectedCategory, setSelectedCategory] = useState<string>('همه');
+
   const articles = useMemo(
     () => getMergedEncyclopediaArticles(storeSettings),
     [storeSettings]
   );
 
-  const activeArticle = useMemo(
-    () => (articleSlug ? articles.find((a) => a.slug === articleSlug) || null : null),
+  const categories = useMemo(() => {
+    const set = new Set<string>(['همه']);
+    for (const art of articles) {
+      if (art.categoryLabel) set.add(art.categoryLabel);
+    }
+    return Array.from(set);
+  }, [articles]);
+
+  const filteredArticles = useMemo(() => {
+    if (selectedCategory === 'همه') return articles;
+    return articles.filter((a) => a.categoryLabel === selectedCategory);
+  }, [articles, selectedCategory]);
+
+  const activeArticleIndex = useMemo(
+    () => (articleSlug ? articles.findIndex((a) => a.slug === articleSlug) : -1),
     [articleSlug, articles]
   );
+
+  const activeArticle = activeArticleIndex >= 0 ? articles[activeArticleIndex] : null;
+  const prevArticle = activeArticleIndex > 0 ? articles[activeArticleIndex - 1] : null;
+  const nextArticle =
+    activeArticleIndex >= 0 && activeArticleIndex < articles.length - 1
+      ? articles[activeArticleIndex + 1]
+      : null;
 
   const activeStoreName = resolveStoreName(storeSettings);
 
@@ -1044,87 +1076,134 @@ export const BlogSectionView: React.FC<{
       </div>
 
       {!activeArticle ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {articles.map((art) => (
-            <article
-              key={art.slug}
-              onClick={() => onSelectArticle(art.slug)}
-              className="group bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-500/70 hover:shadow-md transition flex flex-col cursor-pointer"
-            >
-              <div className="relative overflow-hidden">
-                <img
-                  src={getPublicProductImageUrl(art.coverImage || 'img/products/vermicompost-grade-a.webp')}
-                  alt={art.coverAlt || art.title}
-                  width={800}
-                  height={600}
-                  loading="lazy"
-                  className="w-full h-40 object-cover group-hover:scale-105 transition duration-300"
-                />
-                <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-emerald-950/85 text-amber-200 text-[10px] font-bold backdrop-blur-xs">
-                  {art.categoryLabel}
-                </span>
-                <AdminSectionEditButton
-                  visible={Boolean(canAdminEdit)}
-                  variant="overlay"
-                  label="ویرایش"
-                  onEdit={() => onAdminEditSection?.({ section: 'blog_article', articleSlug: art.slug })}
-                  className="absolute top-2.5 left-2.5 z-10"
-                />
-              </div>
-              <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-[10px] text-stone-500 dark:text-stone-400">
-                    <span>{toFa(art.publishedAt)}</span>
-                    <span>{toFa(art.readTimeMinutes || 5)} دقیقه مطالعه</span>
-                  </div>
-                  <h2 className="text-xs sm:text-sm font-black text-stone-900 dark:text-white leading-6 line-clamp-2">
-                    {art.title}
-                  </h2>
-                  <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-5 line-clamp-3">
-                    {art.excerpt}
-                  </p>
+        <div className="space-y-4">
+          {categories.length > 2 && (
+            <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-xl p-2.5">
+              {categories.map((cat) => {
+                const isActive = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      isActive
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-stone-100 dark:bg-stone-800 text-stone-700 dark:text-stone-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {filteredArticles.map((art) => (
+              <article
+                key={art.slug}
+                onClick={() => onSelectArticle(art.slug)}
+                className="group bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl overflow-hidden shadow-xs hover:border-emerald-500/70 hover:shadow-md transition flex flex-col cursor-pointer"
+              >
+                <div className="relative overflow-hidden bg-stone-100 dark:bg-stone-800">
+                  <img
+                    src={getPublicProductImageUrl(art.coverImage || 'img/products/vermicompost-grade-a.webp')}
+                    alt={art.coverAlt || art.title}
+                    width={800}
+                    height={600}
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => applyImageFallback(e, 'img/products/vermicompost-grade-a.webp')}
+                    className="w-full h-44 object-cover group-hover:scale-105 transition duration-300"
+                  />
+                  <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-emerald-950/85 text-amber-200 text-[10px] font-bold backdrop-blur-xs">
+                    {art.categoryLabel}
+                  </span>
+                  <AdminSectionEditButton
+                    visible={Boolean(canAdminEdit)}
+                    variant="overlay"
+                    label="ویرایش"
+                    onEdit={() => onAdminEditSection?.({ section: 'blog_article', articleSlug: art.slug })}
+                    className="absolute top-2.5 left-2.5 z-10"
+                  />
                 </div>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectArticle(art.slug);
-                  }}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
-                >
-                  <FileText className="w-3.5 h-3.5" />
-                  <span>مطالعه کامل مقاله</span>
-                </button>
-              </div>
-            </article>
-          ))}
+                <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[10px] text-stone-500 dark:text-stone-400">
+                      <span>{toFa(art.publishedAt)}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {toFa(art.readTimeMinutes || 8)} دقیقه مطالعه
+                      </span>
+                    </div>
+                    <h2 className="text-xs sm:text-sm font-black text-stone-900 dark:text-white leading-6 line-clamp-2">
+                      {art.title}
+                    </h2>
+                    <p className="text-[11px] text-stone-600 dark:text-stone-400 leading-5 line-clamp-3">
+                      {art.excerpt}
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-[10px] text-stone-500 dark:text-stone-400 border-t border-stone-100 dark:border-stone-800 pt-2">
+                      <span>{toFa(art.sections?.length || 0)} بخش تخصصی</span>
+                      <span>{toFa(art.sources?.length || 0)} منبع معتبر</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectArticle(art.slug);
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>مطالعه خلاصه جامع و منابع</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       ) : (
         <article className="max-w-4xl mx-auto bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-2xl overflow-hidden shadow-xs">
-          <img
-            src={getPublicProductImageUrl(activeArticle.coverImage || 'img/products/vermicompost-grade-a.webp')}
-            alt={activeArticle.coverAlt || activeArticle.title}
-            width={800}
-            height={600}
-            className="w-full h-56 sm:h-72 object-cover"
-          />
-          <div className="p-5 sm:p-7 space-y-6">
-            <div className="space-y-2 border-b border-stone-200 dark:border-stone-800 pb-4">
+          <figure className="bg-stone-100 dark:bg-stone-800">
+            <img
+              src={getPublicProductImageUrl(activeArticle.coverImage || 'img/products/vermicompost-grade-a.webp')}
+              alt={activeArticle.coverAlt || activeArticle.title}
+              width={1200}
+              height={720}
+              referrerPolicy="no-referrer"
+              onError={(e) => applyImageFallback(e, 'img/products/vermicompost-grade-a.webp')}
+              className="w-full h-56 sm:h-80 object-cover"
+            />
+            {activeArticle.coverAlt && (
+              <figcaption className="px-5 py-2 text-[11px] text-stone-500 dark:text-stone-400 border-b border-stone-200 dark:border-stone-800 bg-stone-50/80 dark:bg-stone-900/80">
+                تصویر شاخص: {activeArticle.coverAlt}
+              </figcaption>
+            )}
+          </figure>
+          <div className="p-5 sm:p-8 space-y-7">
+            <div className="space-y-2.5 border-b border-stone-200 dark:border-stone-800 pb-5">
               <div className="flex flex-wrap items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
                 <span className="px-2.5 py-0.5 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 font-bold">
                   {activeArticle.categoryLabel}
                 </span>
-                <span>نویسنده: {activeArticle.authorName}</span>
+                <span>نویسنده و تدوین: {activeArticle.authorName}</span>
                 <span>•</span>
                 <span>انتشار: {toFa(activeArticle.publishedAt)}</span>
                 <span>•</span>
-                <span>{toFa(activeArticle.readTimeMinutes || 5)} دقیقه مطالعه</span>
+                <span className="inline-flex items-center gap-1 font-semibold text-stone-700 dark:text-stone-300">
+                  <Clock className="w-3.5 h-3.5 text-emerald-600" />
+                  {toFa(activeArticle.readTimeMinutes || 8)} دقیقه مطالعه (خلاصه تخصصی ۲ صفحه‌ای)
+                </span>
               </div>
-              <h2 className="text-lg sm:text-xl font-black text-stone-900 dark:text-white leading-8">
+              <h2 className="text-lg sm:text-2xl font-black text-stone-900 dark:text-white leading-9">
                 {activeArticle.title}
               </h2>
               {activeArticle.subtitle && (
-                <p className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                <p className="text-xs sm:text-sm font-semibold text-emerald-700 dark:text-emerald-400 leading-7">
                   {activeArticle.subtitle}
                 </p>
               )}
@@ -1134,7 +1213,7 @@ export const BlogSectionView: React.FC<{
               <div className="rounded-2xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70 p-4 sm:p-5 space-y-2.5">
                 <h3 className="text-sm sm:text-base font-black text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-amber-500 shrink-0" />
-                  <span>توضیح ساده و کاربردی (جمع‌بندی اجرایی در مزرعه و منزل)</span>
+                  <span>خلاصه اجرایی و کاربردی (راهنمای سریع مزرعه و گلخانه)</span>
                 </h3>
                 <ul className="space-y-2 text-xs sm:text-sm leading-7 text-stone-800 dark:text-stone-200 list-disc pr-5">
                   {activeArticle.plainSummary.map((line, idx) => (
@@ -1148,10 +1227,10 @@ export const BlogSectionView: React.FC<{
               <div className="space-y-3 text-xs sm:text-sm leading-8 text-stone-700 dark:text-stone-300">
                 <h3 className="text-sm sm:text-base font-black text-stone-900 dark:text-white flex items-center gap-2">
                   <Sprout className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>تحلیل تخصصی و علمی (مکانیزم خاک‌شناسی و زیست‌فناوری)</span>
+                  <span>چکیده علمی و مکانیزم زیست‌فناوری خاک</span>
                 </h3>
                 {activeArticle.scientificAnalysis.map((p, pIdx) => (
-                  <p key={pIdx} className="bg-stone-50 dark:bg-stone-800/50 rounded-xl p-3.5 border border-stone-200/70 dark:border-stone-700/60">
+                  <p key={pIdx} className="bg-stone-50 dark:bg-stone-800/50 rounded-xl p-4 border border-stone-200/70 dark:border-stone-700/60 leading-8">
                     {toFa(p)}
                   </p>
                 ))}
@@ -1159,35 +1238,66 @@ export const BlogSectionView: React.FC<{
             )}
 
             {activeArticle.sections && activeArticle.sections.length > 0 && (
-              <div className="space-y-5 text-xs sm:text-sm leading-8 text-stone-700 dark:text-stone-300">
+              <div className="space-y-7 text-xs sm:text-sm leading-8 text-stone-700 dark:text-stone-300">
                 {activeArticle.sections.map((sec, idx) => (
-                  <div key={idx} className="space-y-2.5">
-                    <h3 className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-white flex items-center gap-2">
-                      <Sprout className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <section
+                    key={idx}
+                    className="space-y-3.5 pt-5 border-t border-stone-200/80 dark:border-stone-800 first:border-t-0 first:pt-0"
+                  >
+                    <h3 className="text-sm sm:text-base font-black text-stone-900 dark:text-white flex items-center gap-2">
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-black shrink-0">
+                        {toFa(idx + 1)}
+                      </span>
                       <span>{sec.heading}</span>
                     </h3>
-                    {sec.paragraphs.map((p, pIdx) => (
-                      <p key={pIdx}>{toFa(p)}</p>
-                    ))}
+
+                    {sec.image && (
+                      <figure className="rounded-xl overflow-hidden border border-stone-200 dark:border-stone-800 bg-stone-50 dark:bg-stone-950/60 my-3">
+                        <img
+                          src={getPublicProductImageUrl(sec.image)}
+                          alt={sec.imageAlt || sec.heading}
+                          width={960}
+                          height={640}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => applyImageFallback(e, 'img/products/vermicompost-grade-a.webp')}
+                          className="w-full h-52 sm:h-64 object-cover"
+                        />
+                        {(sec.imageCaption || sec.imageAlt) && (
+                          <figcaption className="px-3.5 py-2 text-[11px] text-stone-600 dark:text-stone-400 border-t border-stone-200/70 dark:border-stone-800">
+                            شکل {toFa(idx + 1)}: {toFa(sec.imageCaption || sec.imageAlt || '')}
+                          </figcaption>
+                        )}
+                      </figure>
+                    )}
+
+                    <div className="space-y-3">
+                      {sec.paragraphs.map((p, pIdx) => (
+                        <p key={pIdx} className="leading-8 text-justify">
+                          {toFa(p)}
+                        </p>
+                      ))}
+                    </div>
+
                     {sec.bullets && sec.bullets.length > 0 && (
-                      <ul className="list-disc pr-5 space-y-1.5 bg-stone-50 dark:bg-stone-800/60 rounded-xl p-4 border border-stone-200 dark:border-stone-700">
+                      <ul className="list-disc pr-5 space-y-2 bg-stone-50 dark:bg-stone-800/60 rounded-xl p-4 border border-stone-200 dark:border-stone-700 leading-7">
                         {sec.bullets.map((b, bIdx) => (
                           <li key={bIdx}>{toFa(b)}</li>
                         ))}
                       </ul>
                     )}
-                  </div>
+                  </section>
                 ))}
               </div>
             )}
 
             {activeArticle.sources && activeArticle.sources.length > 0 && (
-              <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 p-4 space-y-2">
+              <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/50 p-4 sm:p-5 space-y-2.5">
                 <h3 className="text-xs sm:text-sm font-black text-amber-900 dark:text-amber-300 flex items-center gap-1.5">
                   <BookOpen className="w-4 h-4 shrink-0" />
-                  <span>منابع و مراجع علمی معتبر</span>
+                  <span>منابع و مراجع علمی معتبر (مستندات استخراج خلاصه مقاله)</span>
                 </h3>
-                <ol className="list-decimal pr-5 space-y-1 text-[11px] sm:text-xs text-stone-700 dark:text-stone-300">
+                <ol className="list-decimal pr-5 space-y-1.5 text-[11px] sm:text-xs text-stone-700 dark:text-stone-300 leading-6">
                   {activeArticle.sources.map((src, idx) => (
                     <li key={idx} dir="auto">
                       {src}
@@ -1223,6 +1333,37 @@ export const BlogSectionView: React.FC<{
                       </button>
                     ))}
                 </div>
+              </div>
+            )}
+
+            {(prevArticle || nextArticle) && (
+              <div className="pt-4 border-t border-stone-200 dark:border-stone-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {prevArticle ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectArticle(prevArticle.slug)}
+                    className="text-right p-3 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-500 bg-stone-50/70 dark:bg-stone-800/40 transition cursor-pointer"
+                  >
+                    <div className="text-[10px] text-stone-500 dark:text-stone-400">مقاله قبلی</div>
+                    <div className="text-xs font-extrabold text-stone-900 dark:text-white line-clamp-1 mt-0.5">
+                      {prevArticle.title}
+                    </div>
+                  </button>
+                ) : (
+                  <div />
+                )}
+                {nextArticle && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectArticle(nextArticle.slug)}
+                    className="text-left p-3 rounded-xl border border-stone-200 dark:border-stone-700 hover:border-emerald-500 bg-stone-50/70 dark:bg-stone-800/40 transition cursor-pointer"
+                  >
+                    <div className="text-[10px] text-stone-500 dark:text-stone-400">مقاله بعدی</div>
+                    <div className="text-xs font-extrabold text-stone-900 dark:text-white line-clamp-1 mt-0.5">
+                      {nextArticle.title}
+                    </div>
+                  </button>
+                )}
               </div>
             )}
           </div>

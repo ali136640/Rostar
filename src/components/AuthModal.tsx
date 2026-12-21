@@ -42,7 +42,7 @@ export function AuthModal({
   initialMode = 'login',
   adminOnly = false,
   appLogoSrc,
-  workshopName = 'روستار',
+  workshopName = 'رُستار',
 }: AuthModalProps) {
   const resolvedLogoSrc = resolveAssetOrApiUrl(appLogoSrc, 'pwa-192x192.png');
   const [mode, setMode] = useState<'login' | 'register'>(adminOnly ? 'login' : initialMode);
