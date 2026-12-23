@@ -159,7 +159,10 @@ import {
   evaluateUnitPricing,
   buildCustomWeightPackageOption,
   formatTierRangeLabel,
+  getConsistentCouponDescription,
+  getPackagePricingDivisor,
   getTierDiscountPercent,
+  isProductAvailableForSale,
   normalizeUnitPricingConfig,
   snapQuantityToStep,
 } from '../utils/pricingEngine';
@@ -1679,29 +1682,31 @@ export function CustomerMobileApp({
     currentPkg: PackageOption,
     quantity: number
   ) => {
-    if (!currentPkg || currentPkg.nominalWeightKg <= 0 || quantity <= 0) return null;
+    const currentDivisor = getPackagePricingDivisor(product, currentPkg);
+    if (!currentPkg || currentDivisor <= 0 || quantity <= 0) return null;
     const availablePkgs = product.packagingOptions
-      .filter((p) => !p.isOutOfStock && p.nominalWeightKg > 0)
-      .sort((a, b) => a.nominalWeightKg - b.nominalWeightKg);
-    const nextPkg = availablePkgs.find((p) => p.nominalWeightKg > currentPkg.nominalWeightKg);
+      .filter((p) => !p.isOutOfStock && getPackagePricingDivisor(product, p) > 0)
+      .sort((a, b) => getPackagePricingDivisor(product, a) - getPackagePricingDivisor(product, b));
+    const nextPkg = availablePkgs.find((p) => getPackagePricingDivisor(product, p) > currentDivisor);
     if (!nextPkg) return null;
+    const nextDivisor = getPackagePricingDivisor(product, nextPkg);
 
-    const requestedWeight = Math.round(quantity * currentPkg.nominalWeightKg * 100) / 100;
-    if (requestedWeight < nextPkg.nominalWeightKg * 0.6) return null;
+    const requestedWeight = Math.round(quantity * currentDivisor * 100) / 100;
+    if (requestedWeight < nextDivisor * 0.6) return null;
 
-    const reachPercent = Math.round((requestedWeight / nextPkg.nominalWeightKg) * 100);
-    const currentUnitCost = currentPkg.priceToman / currentPkg.nominalWeightKg;
-    const nextUnitCost = nextPkg.priceToman / nextPkg.nominalWeightKg;
+    const reachPercent = Math.round((requestedWeight / nextDivisor) * 100);
+    const currentUnitCost = currentPkg.priceToman / currentDivisor;
+    const nextUnitCost = nextPkg.priceToman / nextDivisor;
     const unitSavingToman = Math.max(0, Math.round(currentUnitCost - nextUnitCost));
     const unitSavingPercent =
       currentUnitCost > 0 && nextUnitCost < currentUnitCost
         ? Math.round(((currentUnitCost - nextUnitCost) / currentUnitCost) * 100)
         : 0;
     const suggestedNextQty =
-      requestedWeight <= nextPkg.nominalWeightKg
+      requestedWeight <= nextDivisor
         ? 1
-        : Math.ceil(requestedWeight / nextPkg.nominalWeightKg);
-    const upgradedWeight = Math.round(suggestedNextQty * nextPkg.nominalWeightKg * 100) / 100;
+        : Math.ceil(requestedWeight / nextDivisor);
+    const upgradedWeight = Math.round(suggestedNextQty * nextDivisor * 100) / 100;
     const upgradedTotalPrice = suggestedNextQty * nextPkg.priceToman;
     const equivalentAtSmallRate = Math.round(upgradedWeight * currentUnitCost);
     const totalExtraProfitToman = Math.max(0, equivalentAtSmallRate - upgradedTotalPrice);
@@ -2004,6 +2009,7 @@ export function CustomerMobileApp({
       key: string;
       product: StoreProduct;
       selectedPkg: PackageOption;
+      pkgSize: number;
       requiredUnits: number;
       orderableUnits: number;
       totalAmount: number;
@@ -2114,6 +2120,7 @@ export function CustomerMobileApp({
         key,
         product: prod,
         selectedPkg: pkg,
+        pkgSize,
         requiredUnits,
         orderableUnits,
         totalAmount: totalAmt,
@@ -2704,7 +2711,7 @@ export function CustomerMobileApp({
     const q = searchQuery.trim().toLowerCase();
     const list = products.filter((p) => {
       if (p.isDisabled) return false;
-      if (inStockOnly && (!p.inStock || p.stockQuantity <= 0)) return false;
+      if (inStockOnly && !isProductAvailableForSale(p)) return false;
       const matchCat = selectedCategory === 'all' || p.category === selectedCategory;
       const matchSearch =
         !q ||
@@ -2724,22 +2731,43 @@ export function CustomerMobileApp({
     return list;
   }, [products, selectedCategory, searchQuery, inStockOnly, catalogSort]);
 
+  const scrollPageTop = () => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  // Scroll to top whenever main route/tab/legal/blog view changes
+  const isFirstNavRenderRef = useRef(true);
+  useEffect(() => {
+    if (isFirstNavRenderRef.current) {
+      isFirstNavRenderRef.current = false;
+      return;
+    }
+    scrollPageTop();
+  }, [mobileTab, activeLegalPage, activeBlogState.open, activeBlogState.slug]);
+
+  const handleSpaLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, action: () => void) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    action();
+  };
+
   const navigateCustomerTab = (tab: CustomerTabId) => {
     setActiveLegalPage(null);
     setActiveBlogState({ open: false, slug: null });
     setMobileTab(tab);
+    scrollPageTop();
   };
 
   const openLegalView = (page: LegalPageKey) => {
     setActiveBlogState({ open: false, slug: null });
     setActiveLegalPage(page);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollPageTop();
   };
 
   const openBlogView = (slug: string | null = null) => {
     setActiveLegalPage(null);
     setActiveBlogState({ open: true, slug });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    scrollPageTop();
   };
 
   const storeFaqSchemaItems = useMemo(
@@ -2889,9 +2917,9 @@ export function CustomerMobileApp({
               isMobilePreview ? 'px-2 py-1' : 'w-full px-3 sm:px-6 lg:px-8 py-1'
             } flex items-center justify-start sm:justify-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none`}
           >
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('catalog')}
+            <a
+              href="#/products"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('catalog'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'catalog'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2900,12 +2928,12 @@ export function CustomerMobileApp({
             >
               <span>🌿</span>
               <span>محصولات</span>
-            </button>
+            </a>
 
             {calculatorEnabled && (
-              <button
-                type="button"
-                onClick={() => navigateCustomerTab('calculator')}
+              <a
+                href="#/calculator"
+                onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('calculator'))}
                 className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                   !activeLegalPage && !activeBlogState.open && mobileTab === 'calculator'
                     ? 'bg-white text-emerald-950 font-extrabold'
@@ -2914,12 +2942,12 @@ export function CustomerMobileApp({
               >
                 <span>🧮</span>
                 <span>محاسبه کود</span>
-              </button>
+              </a>
             )}
 
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('tips')}
+            <a
+              href="#/tips"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('tips'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'tips'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2928,11 +2956,11 @@ export function CustomerMobileApp({
             >
               <span>✨</span>
               <span>نکات طلایی</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('weather')}
+            <a
+              href="#/weather"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('weather'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'weather'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2941,11 +2969,11 @@ export function CustomerMobileApp({
             >
               <span>🌤️</span>
               <span>هواشناسی</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('cart')}
+            <a
+              href="#/cart"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('cart'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'cart'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2959,11 +2987,11 @@ export function CustomerMobileApp({
                   {toFa(cartTotals.totalItemsCount)}
                 </span>
               )}
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('orders')}
+            <a
+              href="#/orders"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('orders'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'orders'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2972,11 +3000,11 @@ export function CustomerMobileApp({
             >
               <span>📦</span>
               <span>سفارشات</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('club')}
+            <a
+              href="#/club"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('club'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'club'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2985,11 +3013,11 @@ export function CustomerMobileApp({
             >
               <span>🎁</span>
               <span>باشگاه و گالری</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => openBlogView(null)}
+            <a
+              href="#/blog"
+              onClick={(e) => handleSpaLinkClick(e, () => openBlogView(null))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 activeBlogState.open
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -2998,11 +3026,11 @@ export function CustomerMobileApp({
             >
               <span>📰</span>
               <span>دانشنامه</span>
-            </button>
+            </a>
 
-            <button
-              type="button"
-              onClick={() => navigateCustomerTab('profile')}
+            <a
+              href="#/profile"
+              onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('profile'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'profile'
                   ? 'bg-white text-emerald-950 font-extrabold'
@@ -3011,7 +3039,7 @@ export function CustomerMobileApp({
             >
               <span>👤</span>
               <span>{currentUser ? 'پروفایل' : 'ورود'}</span>
-            </button>
+            </a>
           </div>
         </nav>
 
@@ -3295,15 +3323,16 @@ export function CustomerMobileApp({
                   if (!pkg) {
                     return { unitPriceActual: 0, refOrig: 0, discAmt: 0, discPct: 0 };
                   }
+                  const divisor = getPackagePricingDivisor(prod, pkg);
                   const unitPriceActual =
-                    pkg.nominalWeightKg > 0 ? Math.round(pkg.priceToman / pkg.nominalWeightKg) : 0;
+                    divisor > 0 ? Math.round(pkg.priceToman / divisor) : 0;
                   const refOrig =
                     pkg.originalPriceToman && pkg.originalPriceToman > pkg.priceToman
                       ? pkg.originalPriceToman
                       : baseUnitPrice > 0 &&
-                        pkg.nominalWeightKg > 0 &&
-                        Math.round(baseUnitPrice * pkg.nominalWeightKg) > pkg.priceToman
-                      ? Math.round(baseUnitPrice * pkg.nominalWeightKg)
+                        divisor > 0 &&
+                        Math.round(baseUnitPrice * divisor) > pkg.priceToman
+                      ? Math.round(baseUnitPrice * divisor)
                       : pkg.discountToman && pkg.discountToman > 0
                       ? pkg.priceToman + pkg.discountToman
                       : 0;
@@ -3368,7 +3397,7 @@ export function CustomerMobileApp({
                           <div className="flex items-center gap-1.5 min-w-0 truncate">
                             <span className="font-semibold text-stone-700 dark:text-stone-300">{prod.categoryLabel}</span>
                             <span>·</span>
-                            {prod.inStock ? (
+                            {isProductAvailableForSale(prod) && (!currentPkg || !currentPkg.isOutOfStock) ? (
                               <span className="text-emerald-700 dark:text-emerald-400 font-bold tabular-nums">
                                 {showStockCount ? `موجود (${prod.stockQuantity.toLocaleString('fa-IR')} ${prod.stockUnit})` : 'موجود در انبار'}
                               </span>
@@ -4166,55 +4195,77 @@ export function CustomerMobileApp({
                     />
                   </div>
                   <div className="space-y-2.5 text-[11.5px] text-stone-600 dark:text-stone-300">
-                    <div className="flex items-start gap-2">
-                      <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
-                      <div>
-                        <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
-                          واحد فروش و پشتیبانی (مشاور: {storeSettings.salesAdvisorName || 'مهندس اصغری'}):
-                        </div>
-                        <a
-                          href={`tel:${(storeSettings.supportPhone || '').replace(/[^0-9+]/g, '')}`}
-                          dir="ltr"
-                          className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
-                        >
-                          {storeSettings.supportPhone}
-                        </a>
-                      </div>
-                    </div>
-
-                    <div className="flex items-start gap-2">
-                      <Headphones className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
-                      <div>
-                        <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
-                          {storeSettings.agronomistName || `کارشناس ارشد ${activeStoreName}`} ({storeSettings.agronomistTitle || 'کارشناس ارشد'}):
-                        </div>
-                        <a
-                          href={`tel:${(storeSettings.agronomistPhone || '').replace(/[^0-9+]/g, '')}`}
-                          dir="ltr"
-                          className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
-                        >
-                          {storeSettings.agronomistPhone}
-                        </a>
-                      </div>
-                    </div>
-
-                    {activeWorkshopConsultants.map((cons) => (
-                      <div key={cons.id} className="flex items-start gap-2">
-                        <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
-                        <div>
-                          <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
-                            {cons.name} ({cons.roleTitle || 'مشاور کارگاه'}):
+                    {(() => {
+                      const supportDigits = normalizeDigits(storeSettings.supportPhone || '').replace(/[^\d]/g, '');
+                      const agroDigits = normalizeDigits(storeSettings.agronomistPhone || '').replace(/[^\d]/g, '');
+                      const samePhone = Boolean(supportDigits && agroDigits && supportDigits === agroDigits);
+                      const seenFooterPhones = new Set<string>();
+                      if (supportDigits) seenFooterPhones.add(supportDigits);
+                      if (agroDigits) seenFooterPhones.add(agroDigits);
+                      const dedupConsultants = activeWorkshopConsultants.filter((cons) => {
+                        const d = normalizeDigits(cons.phone || '').replace(/[^\d]/g, '');
+                        if (d && seenFooterPhones.has(d)) return false;
+                        if (d) seenFooterPhones.add(d);
+                        return true;
+                      });
+                      return (
+                        <>
+                          <div className="flex items-start gap-2">
+                            <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
+                            <div>
+                              <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
+                                {samePhone
+                                  ? `واحد فروش، پشتیبانی و مشاوره تخصصی (${storeSettings.salesAdvisorName || storeSettings.agronomistName || 'مهندس اصغری'}):`
+                                  : `واحد فروش و پشتیبانی (مشاور: ${storeSettings.salesAdvisorName || 'مهندس اصغری'}):`}
+                              </div>
+                              <a
+                                href={`tel:${(storeSettings.supportPhone || '').replace(/[^0-9+]/g, '')}`}
+                                dir="ltr"
+                                className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
+                              >
+                                {storeSettings.supportPhone}
+                              </a>
+                            </div>
                           </div>
-                          <a
-                            href={`tel:${normalizeDigits(cons.phone).replace(/[^\d+]/g, '')}`}
-                            dir="ltr"
-                            className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
-                          >
-                            {cons.phone}
-                          </a>
-                        </div>
-                      </div>
-                    ))}
+
+                          {!samePhone && storeSettings.agronomistPhone && (
+                            <div className="flex items-start gap-2">
+                              <Headphones className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
+                              <div>
+                                <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
+                                  {storeSettings.agronomistName || `کارشناس ارشد ${activeStoreName}`} ({storeSettings.agronomistTitle || 'کارشناس ارشد'}):
+                                </div>
+                                <a
+                                  href={`tel:${(storeSettings.agronomistPhone || '').replace(/[^0-9+]/g, '')}`}
+                                  dir="ltr"
+                                  className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
+                                >
+                                  {storeSettings.agronomistPhone}
+                                </a>
+                              </div>
+                            </div>
+                          )}
+
+                          {dedupConsultants.map((cons) => (
+                            <div key={cons.id} className="flex items-start gap-2">
+                              <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
+                              <div>
+                                <div className="text-[10.5px] text-stone-500 dark:text-stone-400">
+                                  {cons.name} ({cons.roleTitle || 'مشاور کارگاه'}):
+                                </div>
+                                <a
+                                  href={`tel:${normalizeDigits(cons.phone).replace(/[^\d+]/g, '')}`}
+                                  dir="ltr"
+                                  className="font-mono tabular-nums font-bold text-stone-900 dark:text-stone-100 hover:text-emerald-700 dark:hover:text-emerald-400"
+                                >
+                                  {cons.phone}
+                                </a>
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      );
+                    })()}
 
                     <div className="flex items-start gap-2">
                       <MapPin className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 mt-0.5 shrink-0" />
@@ -4256,12 +4307,9 @@ export function CustomerMobileApp({
                     </div>
                     <ul className="space-y-2 text-[11.5px]">
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileTab('cart');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
+                        <a
+                          href="#/cart"
+                          onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('cart'))}
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
@@ -4269,37 +4317,35 @@ export function CustomerMobileApp({
                             سبد خرید یکپارچه{' '}
                             {cartTotals.totalItemsCount > 0 ? `(${cartTotals.totalItemsCount} قلم)` : ''}
                           </span>
-                        </button>
+                        </a>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileTab('orders');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
+                        <a
+                          href="#/orders"
+                          onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('orders'))}
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>پیگیری سفارشات و مشاهده پیش‌فاکتور</span>
-                        </button>
+                        </a>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (currentUser) {
-                              setMobileTab('profile');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            } else {
-                              openAuthModal('login');
-                            }
-                          }}
+                        <a
+                          href="#/profile"
+                          onClick={(e) =>
+                            handleSpaLinkClick(e, () => {
+                              if (currentUser) {
+                                navigateCustomerTab('profile');
+                              } else {
+                                openAuthModal('login');
+                              }
+                            })
+                          }
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>{currentUser ? 'پروفایل کاربری و نشانی ثبت‌شده' : 'ورود / عضویت و ثبت نشانی'}</span>
-                        </button>
+                        </a>
                       </li>
                       <li className="pt-1 text-[10.5px] text-stone-500 dark:text-stone-400 leading-relaxed bg-stone-50 dark:bg-stone-800/40 p-2.5 rounded-lg border border-stone-100 dark:border-stone-800">
                         <span className="font-bold text-stone-700 dark:text-stone-300 block mb-0.5">
@@ -4318,75 +4364,71 @@ export function CustomerMobileApp({
                     </h3>
                     <ul className="space-y-2 text-[11.5px]">
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedCategory('all');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
+                        <a
+                          href="#/products"
+                          onClick={(e) =>
+                            handleSpaLinkClick(e, () => {
+                              setSelectedCategory('all');
+                              navigateCustomerTab('catalog');
+                            })
+                          }
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>کاتالوگ محصولات و نرخ روز کارگاه</span>
-                        </button>
+                        </a>
                       </li>
                       {calculatorEnabled && (
                         <li>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setMobileTab('calculator');
-                              window.scrollTo({ top: 0, behavior: 'smooth' });
-                            }}
+                          <a
+                            href="#/calculator"
+                            onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('calculator'))}
                             className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                           >
                             <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                             <span>محاسبه‌گر تخصصی دوز مصرف کود</span>
-                          </button>
+                          </a>
                         </li>
                       )}
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => openFaqAndAskSection(true)}
+                        <a
+                          href="#/tips"
+                          onClick={(e) => handleSpaLinkClick(e, () => openFaqAndAskSection(true))}
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>سوالات پرتکرار و ثبت پرسش از {activeStoreName}</span>
-                        </button>
+                        </a>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMobileTab('tips');
-                            window.scrollTo({ top: 0, behavior: 'smooth' });
-                          }}
+                        <a
+                          href="#/tips"
+                          onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('tips'))}
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>نکات طلایی، سمپاشی و معرفی صوتی</span>
-                        </button>
+                        </a>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => navigateCustomerTab('weather')}
+                        <a
+                          href="#/weather"
+                          onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('weather'))}
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>هواشناسی کشاورزی و هشدار یخبندان</span>
-                        </button>
+                        </a>
                       </li>
                       <li>
-                        <button
-                          type="button"
-                          onClick={() => openBlogView(null)}
+                        <a
+                          href="#/blog"
+                          onClick={(e) => handleSpaLinkClick(e, () => openBlogView(null))}
                           className="text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 flex items-center gap-1.5 transition-colors"
                         >
                           <ChevronLeft className="w-3.5 h-3.5 text-stone-400" />
                           <span>دانشنامه علمی (چالکود، خاک شور و ورمی‌تی)</span>
-                        </button>
+                        </a>
                       </li>
                     </ul>
                   </div>
@@ -4407,14 +4449,14 @@ export function CustomerMobileApp({
                           { key: 'privacy', label: 'حریم خصوصی' },
                         ] as { key: LegalPageKey; label: string }[]
                       ).map((item) => (
-                        <button
+                        <a
                           key={item.key}
-                          type="button"
-                          onClick={() => openLegalView(item.key)}
+                          href={`#/${item.key}`}
+                          onClick={(e) => handleSpaLinkClick(e, () => openLegalView(item.key))}
                           className="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-stone-700 dark:text-stone-300 hover:text-emerald-800 dark:hover:text-emerald-300 font-semibold transition-colors"
                         >
                           {item.label}
-                        </button>
+                        </a>
                       ))}
                     </div>
                   </div>
@@ -5029,9 +5071,22 @@ export function CustomerMobileApp({
                             <div className="text-sm font-extrabold font-mono text-amber-300">
                               {line.requiredUnits.toLocaleString('fa-IR')} عدد
                             </div>
-                            <div className="text-[9px] text-stone-300 font-mono">
-                              جمع: {line.totalAmount.toLocaleString('fa-IR')} {line.amountUnitLabel}
-                            </div>
+                            {(() => {
+                              const packedTotal = Math.round(line.requiredUnits * line.pkgSize * 100) / 100;
+                              const isRoundedUp = packedTotal > line.totalAmount + 0.01;
+                              return (
+                                <>
+                                  <div className="text-[9.5px] text-emerald-100 font-mono">
+                                    بسته‌بندی کل: {packedTotal.toLocaleString('fa-IR')} {line.amountUnitLabel}
+                                  </div>
+                                  {isRoundedUp && (
+                                    <div className="text-[8.5px] text-stone-300 font-mono">
+                                      (نیاز دقیق: {line.totalAmount.toLocaleString('fa-IR')} {line.amountUnitLabel})
+                                    </div>
+                                  )}
+                                </>
+                              );
+                            })()}
                           </div>
                         </div>
 
@@ -5952,6 +6007,16 @@ export function CustomerMobileApp({
                   : undefined
               }
               onStopOtherAudio={stopActiveVoice}
+              products={products}
+              onAddToCart={(prod) => {
+                const pkg = getSelectedPackage(prod);
+                if (pkg && !pkg.isOutOfStock) {
+                  handleAddToCart(prod, pkg, 1);
+                } else {
+                  openProductDrawer(prod, false);
+                }
+              }}
+              onOpenProduct={(prod) => openProductDrawer(prod, false)}
             />
           </div>
         )}
@@ -7327,9 +7392,14 @@ export function CustomerMobileApp({
                               : `${cpn.discountValue.toLocaleString('fa-IR')} تومان تخفیف`}
                             {cpn.minOrderToman ? ` (حداقل ${cpn.minOrderToman.toLocaleString('fa-IR')} ت)` : ''}
                           </div>
-                          {cpn.description && (
-                            <div className="text-[10px] text-stone-500 truncate">{cpn.description}</div>
-                          )}
+                          {(() => {
+                            const consistentDesc = getConsistentCouponDescription(cpn);
+                            return consistentDesc ? (
+                              <div className="text-[10px] text-stone-600 dark:text-stone-400 leading-relaxed">
+                                {consistentDesc}
+                              </div>
+                            ) : null;
+                          })()}
                         </div>
                         <button
                           type="button"

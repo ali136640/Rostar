@@ -1055,37 +1055,34 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Zone 2: Primary Mode Switcher (فروشگاه مشتریان / پنل مدیر) */}
-              <div className="flex items-center gap-1 bg-stone-800/90 p-1 rounded-xl text-xs font-semibold border border-stone-700/60 shrink-0">
-                <button
-                  onClick={() => setAppMode('customer_app')}
-                  className={`whitespace-nowrap shrink-0 px-3 sm:px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
-                    appMode === 'customer_app'
-                      ? 'bg-emerald-700 text-white font-bold'
-                      : 'text-stone-300 hover:text-white hover:bg-stone-700/50'
-                  }`}
-                >
-                  <span>🛒</span>
-                  <span>فروشگاه مشتریان</span>
-                </button>
+              {/* Zone 2: Primary Mode Switcher (only shown to signed-in staff) */}
+              {isStaffRole(currentUser) && (
+                <div className="flex items-center gap-1 bg-stone-800/90 p-1 rounded-xl text-xs font-semibold border border-stone-700/60 shrink-0">
+                  <button
+                    onClick={() => setAppMode('customer_app')}
+                    className={`whitespace-nowrap shrink-0 px-3 sm:px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                      appMode === 'customer_app'
+                        ? 'bg-emerald-700 text-white font-bold'
+                        : 'text-stone-300 hover:text-white hover:bg-stone-700/50'
+                    }`}
+                  >
+                    <span>🛒</span>
+                    <span>فروشگاه مشتریان</span>
+                  </button>
 
-                <button
-                  onClick={handleOpenAdminPanel}
-                  className={`whitespace-nowrap shrink-0 px-3 sm:px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
-                    appMode === 'admin_panel'
-                      ? 'bg-amber-500 text-stone-950 font-bold'
-                      : 'text-stone-300 hover:text-white hover:bg-stone-700/50'
-                  }`}
-                >
-                  <span>👑</span>
-                  <span>پنل مدیر</span>
-                  {!isStaffRole(currentUser) && (
-                    <span className="text-[10px] bg-stone-700 text-amber-300 px-1.5 py-0.5 rounded font-mono">
-                      🔒
-                    </span>
-                  )}
-                </button>
-              </div>
+                  <button
+                    onClick={handleOpenAdminPanel}
+                    className={`whitespace-nowrap shrink-0 px-3 sm:px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                      appMode === 'admin_panel'
+                        ? 'bg-amber-500 text-stone-950 font-bold'
+                        : 'text-stone-300 hover:text-white hover:bg-stone-700/50'
+                    }`}
+                  >
+                    <span>👑</span>
+                    <span>پنل مدیریت</span>
+                  </button>
+                </div>
+              )}
 
               {/* Zone 3: Session, Live Clock, Cloud Status & Controls */}
               <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] shrink-0">
@@ -1121,15 +1118,7 @@ export default function App() {
                   <span>{deviceClock.timeWithSecStr}</span>
                 </div>
 
-                {/* Unified Telegram Cloud DB Realtime Indicator */}
-                <div
-                  className={`hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[10px] whitespace-nowrap shrink-0 ${cloudBadge.border}`}
-                  title={`پایگاه داده زنده تلگرام (ریل‌تایم و بدون محدودیت) - آخرین همگام‌سازی: ${syncState.lastSyncedAt || 'لحظه‌ای'}`}
-                >
-                  <span className={`w-2 h-2 rounded-sm ${cloudBadge.dot}`} />
-                  <span className="text-sky-200">دیتابیس تلگرام:</span>
-                  <span className={`font-bold ${cloudBadge.textColor}`}>{cloudBadge.text}</span>
-                </div>
+                {/* Technical cloud DB badge hidden from public header */}
 
                 <button
                   onClick={() => setIsAndroidModalOpen(true)}
@@ -1189,7 +1178,7 @@ export default function App() {
 
           <span className="flex items-center gap-1.5 text-emerald-300 font-bold shrink-0">
             <span className="w-6 h-1 rounded-full bg-stone-600 inline-block" />
-            <span>{isHeaderExpanded ? '▲ جمع کردن منو' : '▼ منوی سامانه و پنل مدیر'}</span>
+            <span>{isHeaderExpanded ? '▲ جمع کردن منو' : '▼ منوی فروشگاه'}</span>
           </span>
 
           <span className="font-mono tabular-nums text-[10px] text-stone-400 shrink-0">
@@ -1295,28 +1284,32 @@ export default function App() {
 
       {/* Admin Panel Secure Login Gate if not authenticated */}
       {appMode === 'admin_panel' && !isStaffRole(currentUser) && (
-        <div className="flex-1 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white dark:bg-stone-900 rounded-3xl p-8 border border-stone-200 dark:border-stone-800 shadow-xl text-center space-y-4">
-            <div className="w-16 h-16 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-600 text-3xl flex items-center justify-center mx-auto">
+        <div className="flex-1 flex items-center justify-center p-6 bg-stone-100 dark:bg-stone-950 min-h-[70vh]">
+          <div className="max-w-md w-full bg-white dark:bg-stone-900 rounded-2xl p-8 border border-stone-200 dark:border-stone-800 shadow-2xl text-center space-y-5">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 text-3xl flex items-center justify-center mx-auto">
               🔒
             </div>
-            <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
-              دسترسی به پنل مدیریت کارگاه نیازمند ورود است
-            </h2>
-            <p className="text-xs text-stone-500 leading-relaxed">
-              جهت ورود به پنل، مدیریت سفارشات، انبارداری و خط تولید کارگاه، لطفاً با نام کاربری و رمز عبور مدیریت وارد شوید.
-            </p>
-            <div className="pt-2 flex flex-col gap-2">
+            <div className="space-y-2">
+              <h2 className="text-base font-extrabold text-stone-900 dark:text-stone-50">
+                دسترسی به پنل مدیریت رُستار نیازمند ورود است
+              </h2>
+              <p className="text-xs text-stone-600 dark:text-stone-400 leading-relaxed">
+                برای مدیریت سفارش‌ها، انبارداری، گزارش فروش و خط تولید کارگاه، لطفاً با حساب مدیریت وارد شوید.
+              </p>
+            </div>
+            <div className="pt-1 flex flex-col gap-2.5">
               <button
+                type="button"
                 onClick={handleOpenAdminPanel}
-                className="w-full py-3 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-xl text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                className="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-xl text-xs shadow-sm transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <span>🔑</span>
                 <span>ورود به پنل مدیریت</span>
               </button>
               <button
+                type="button"
                 onClick={() => setAppMode('customer_app')}
-                className="w-full py-2 text-stone-500 hover:text-stone-700 text-xs font-semibold"
+                className="w-full py-2.5 rounded-xl border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-50 dark:hover:bg-stone-800 text-xs font-semibold transition-colors cursor-pointer"
               >
                 بازگشت به فروشگاه مشتریان
               </button>

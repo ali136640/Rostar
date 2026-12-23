@@ -35,6 +35,9 @@ import {
   useGlobalAudioState,
 } from '../utils/globalAudioManager';
 import { UnifiedAudioTimeline } from './UnifiedAudioTimeline';
+import type { StoreProduct } from '../types/storefront';
+import { buildWeatherProductRecommendations } from '../utils/weatherProductAdvisor';
+import { ShoppingCart, BellRing, Sparkles } from 'lucide-react';
 
 export type WeatherConditionKey =
   | 'clear'
@@ -113,6 +116,9 @@ interface AgriculturalWeatherWidgetProps {
   floating?: boolean;
   hasBottomCartBar?: boolean;
   isMobilePreview?: boolean;
+  products?: StoreProduct[];
+  onAddToCart?: (product: StoreProduct) => void;
+  onOpenProduct?: (product: StoreProduct) => void;
 }
 
 function WeatherIllustrationSvg({
@@ -254,6 +260,9 @@ export function AgriculturalWeatherWidget({
   floating = false,
   hasBottomCartBar = false,
   isMobilePreview = false,
+  products = [],
+  onAddToCart,
+  onOpenProduct,
 }: AgriculturalWeatherWidgetProps) {
   const initialProvince = defaultProvince?.trim() || 'تهران';
   const initialCity = defaultCity?.trim() || 'تهران';
@@ -1157,6 +1166,101 @@ export function AgriculturalWeatherWidget({
               </div>
             )}
           </div>
+
+          {/* Smart Weather-to-Sales Actionable Product Recommendations */}
+          {products.length > 0 && (() => {
+            const recommendations = buildWeatherProductRecommendations(weatherData, products);
+            if (recommendations.length === 0) return null;
+            return (
+              <div className="rounded-2xl bg-gradient-to-l from-emerald-950/90 via-stone-900/90 to-sky-950/80 border border-amber-400/35 p-3.5 space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-amber-300">
+                    <Sparkles className="w-4 h-4 shrink-0" />
+                    <span>توصیه هوشمند خرید بر اساس هوای امروز {weatherData.location.city}</span>
+                  </div>
+                  <span className="text-[10px] text-emerald-200/90">
+                    {weatherData.location.province} · دمای فعلی {Math.round(weatherData.current.temperature).toLocaleString('fa-IR')}°
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {recommendations.map((rec) => {
+                    const accentCls =
+                      rec.accentTone === 'amber'
+                        ? 'border-amber-400/40 bg-amber-950/35'
+                        : rec.accentTone === 'sky'
+                        ? 'border-sky-400/40 bg-sky-950/35'
+                        : rec.accentTone === 'rose'
+                        ? 'border-rose-400/40 bg-rose-950/35'
+                        : 'border-emerald-400/40 bg-emerald-950/40';
+                    const badgeCls =
+                      rec.accentTone === 'amber'
+                        ? 'text-amber-300 border-amber-400/40'
+                        : rec.accentTone === 'sky'
+                        ? 'text-sky-200 border-sky-400/40'
+                        : rec.accentTone === 'rose'
+                        ? 'text-rose-200 border-rose-400/40'
+                        : 'text-emerald-200 border-emerald-400/40';
+                    return (
+                      <div
+                        key={rec.id}
+                        className={`rounded-xl border p-3 flex flex-col justify-between gap-2.5 ${accentCls}`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-[10px] font-bold pb-0.5 border-b ${badgeCls}`}>
+                              {rec.badge}
+                            </span>
+                            <span className="text-[9.5px] text-stone-300">
+                              {rec.isAvailable ? '✓ آماده ارسال' : 'موقتی ناموجود'}
+                            </span>
+                          </div>
+                          <div className="text-xs font-extrabold text-white leading-snug">
+                            {rec.headline}
+                          </div>
+                          <p className="text-[10.5px] text-stone-200/90 leading-relaxed">
+                            {rec.reason}
+                          </p>
+                          <div className="text-[10px] text-amber-200/90">
+                            ⏰ {rec.timingNote}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/10">
+                          <div className="min-w-0">
+                            <div className="text-[11px] font-bold text-white truncate">
+                              {rec.product.name}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (rec.isAvailable && onAddToCart) {
+                                onAddToCart(rec.product);
+                              } else if (onOpenProduct) {
+                                onOpenProduct(rec.product);
+                              }
+                            }}
+                            className={`shrink-0 px-3 py-1.5 rounded-xl text-[10.5px] font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer ${
+                              rec.isAvailable
+                                ? 'bg-amber-400 hover:bg-amber-300 text-stone-950'
+                                : 'bg-white/15 hover:bg-white/25 text-white border border-white/25'
+                            }`}
+                          >
+                            {rec.isAvailable ? (
+                              <ShoppingCart className="w-3.5 h-3.5" />
+                            ) : (
+                              <BellRing className="w-3.5 h-3.5" />
+                            )}
+                            <span>{rec.ctaLabel}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       ) : null}
     </section>

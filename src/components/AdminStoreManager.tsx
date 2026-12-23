@@ -35,6 +35,12 @@ import {
   Truck,
   Palette,
   MessageSquare,
+  Search,
+  Bell,
+  PanelRightClose,
+  PanelRightOpen,
+  ArrowUpLeft,
+  TrendingUp,
 } from 'lucide-react';
 import { CustomerOrder, StoreProduct, PackageOption, OrderStatus, UserAccount, WorkshopStoreSettings, UnitPricingConfig, UnitPriceTier, CartItem, CouponCodeItem, LoyaltyClubTier, CustomerReviewItem, ContactLeadItem, StockNotificationItem, NewsletterSubscriberItem } from '../types/storefront';
 import { getStoreProducts } from '../data/storefrontProducts';
@@ -83,7 +89,9 @@ import {
   evaluateUnitPricing,
   formatTierRangeLabel,
   getTierDiscountPercent,
+  isProductAvailableForSale,
 } from '../utils/pricingEngine';
+import { toFa, formatPriceFa } from '../utils/formatFa';
 import { calculateIranRoadDistanceKm, resolveCoords } from '../data/iranCityCoords';
 import { FieldHelpTooltip } from './FieldHelpTooltip';
 import { normalizeWorkshopState } from '../utils/storage';
@@ -261,14 +269,22 @@ export function AdminStoreManager({
   const [activeHeaderDropdown, setActiveHeaderDropdown] = useState<string | null>(null);
   const [openNavGroups, setOpenNavGroups] = useState<Record<string, boolean>>({
     sales_group: true,
-    store_group: true,
-    content_group: true,
-    production_group: false,
-    system_group: false,
   });
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('rostar_admin_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [quickPanelSearch, setQuickPanelSearch] = useState<string>('');
+  const [isQuickSearchOpen, setIsQuickSearchOpen] = useState<boolean>(false);
+  const [isNotifPopoverOpen, setIsNotifPopoverOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [isSavingStoreNameQuick, setIsSavingStoreNameQuick] = useState<boolean>(false);
   const dropdownRibbonRef = useRef<HTMLDivElement>(null);
+  const quickSearchRef = useRef<HTMLDivElement>(null);
+  const notifPopoverRef = useRef<HTMLDivElement>(null);
   const [leadsSummary, setLeadsSummary] = useState<{
     loaded: boolean;
     loading: boolean;
@@ -1714,17 +1730,26 @@ export function AdminStoreManager({
     };
   }, []);
 
-  // Close top corporate dropdown ribbon when clicking outside or pressing Escape
+  // Close top dropdowns, quick search, and notification popover on outside click or Escape
   useEffect(() => {
-    if (!activeHeaderDropdown) return;
+    if (!activeHeaderDropdown && !isQuickSearchOpen && !isNotifPopoverOpen) return;
     const handleOutsideClick = (event: MouseEvent) => {
-      if (dropdownRibbonRef.current && !dropdownRibbonRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (activeHeaderDropdown && dropdownRibbonRef.current && !dropdownRibbonRef.current.contains(target)) {
         setActiveHeaderDropdown(null);
+      }
+      if (isQuickSearchOpen && quickSearchRef.current && !quickSearchRef.current.contains(target)) {
+        setIsQuickSearchOpen(false);
+      }
+      if (isNotifPopoverOpen && notifPopoverRef.current && !notifPopoverRef.current.contains(target)) {
+        setIsNotifPopoverOpen(false);
       }
     };
     const handleEscKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setActiveHeaderDropdown(null);
+        setIsQuickSearchOpen(false);
+        setIsNotifPopoverOpen(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
@@ -1733,7 +1758,7 @@ export function AdminStoreManager({
       document.removeEventListener('mousedown', handleOutsideClick);
       document.removeEventListener('keydown', handleEscKey);
     };
-  }, [activeHeaderDropdown]);
+  }, [activeHeaderDropdown, isQuickSearchOpen, isNotifPopoverOpen]);
 
   // Update a local settings field safely (marks form dirty so remote snapshots don't overwrite)
   const handleSettingChange = <K extends keyof WorkshopStoreSettings>(field: K, value: WorkshopStoreSettings[K]) => {
@@ -4285,7 +4310,7 @@ export function AdminStoreManager({
       case 'registered':
         return { label: 'در انتظار بررسی', color: 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300' };
       case 'confirmed':
-        return { label: 'تایید و صدور پیش‌فاکتور', color: 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-300' };
+        return { label: 'تأیید و صدور پیش‌فاکتور', color: 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-300' };
       case 'processing':
         return { label: 'در حال بارگیری', color: 'bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-300 border-purple-300' };
       case 'shipped':
@@ -4303,10 +4328,34 @@ export function AdminStoreManager({
     () => orders.filter((o) => o.status === 'registered').length,
     [orders]
   );
+  const nonCancelledOrders = useMemo(
+    () => orders.filter((o) => o.status !== 'cancelled'),
+    [orders]
+  );
+  const totalSalesToman = useMemo(
+    () => nonCancelledOrders.reduce((sum, o) => sum + (Number(o.finalPayableToman) || 0), 0),
+    [nonCancelledOrders]
+  );
   const activeCatalogCount = useMemo(
     () => products.filter((p) => !p.isDisabled).length,
     [products]
   );
+  const stockAlertStats = useMemo(() => {
+    const enabled = products.filter((p) => !p.isDisabled);
+    const outOfStock = enabled.filter((p) => !isProductAvailableForSale(p));
+    const lowStock = enabled.filter(
+      (p) =>
+        isProductAvailableForSale(p) &&
+        typeof p.stockQuantity === 'number' &&
+        p.stockQuantity > 0 &&
+        p.stockQuantity <= 10
+    );
+    return {
+      outOfStockCount: outOfStock.length,
+      lowStockCount: lowStock.length,
+      totalAlertCount: outOfStock.length + lowStock.length,
+    };
+  }, [products]);
   const pendingQuestionsCount = useMemo(
     () => (settings.customerQuestions || []).filter((q) => q.status === 'pending').length,
     [settings.customerQuestions]
@@ -4315,6 +4364,43 @@ export function AdminStoreManager({
     () => (settings.customerQuestions || []).filter((q) => q.status === 'answered').length,
     [settings.customerQuestions]
   );
+  const pendingReviewsCount = useMemo(
+    () => (settings.customerReviews || []).filter((r) => !r.approved).length,
+    [settings.customerReviews]
+  );
+  const pendingModerationCount = pendingQuestionsCount + pendingReviewsCount;
+  const totalNotificationsCount =
+    pendingOrdersCount + pendingQuestionsCount + pendingReviewsCount + stockAlertStats.totalAlertCount;
+
+  const urgentRecentOrders = useMemo(() => {
+    const registered = orders.filter((o) => o.status === 'registered');
+    const others = orders.filter((o) => o.status !== 'registered');
+    return [...registered, ...others].slice(0, 6);
+  }, [orders]);
+
+  const productionLiveSummary = useMemo(() => {
+    const masoudFlags = [
+      checklist.tempBelow25,
+      checklist.odorClean,
+      checklist.moistureTested,
+      checklist.wormBioassay24h,
+    ];
+    const masoudDone = masoudFlags.filter(Boolean).length;
+    const masoudTotal = masoudFlags.length;
+    const mohammadTotal = cycles.length;
+    const mohammadDone = cycles.filter((c) => c.isApplied).length;
+    const nextCycle = cycles.find((c) => !c.isApplied) || null;
+    return {
+      masoudDone,
+      masoudTotal,
+      masoudPercent: masoudTotal > 0 ? Math.round((masoudDone / masoudTotal) * 100) : 0,
+      mohammadDone,
+      mohammadTotal,
+      mohammadPercent: mohammadTotal > 0 ? Math.round((mohammadDone / mohammadTotal) * 100) : 0,
+      nextCycle,
+    };
+  }, [checklist, cycles]);
+
   const hasPendingTelegramPublish = Boolean(
     pendingSyncFlags.settings ||
       pendingSyncFlags.products ||
@@ -4323,6 +4409,23 @@ export function AdminStoreManager({
       syncState.pendingDomains?.products ||
       syncState.pendingDomains?.workshop
   );
+  const githubPagesConnected = Boolean(
+    githubServerStatus?.autoConfigured || settings.githubPagesEnabled
+  );
+  const telegramConnected = syncState.status === 'synced';
+  const telegramSyncing = syncState.status === 'syncing';
+
+  const toggleSidebarCollapsed = () => {
+    setIsSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('rostar_admin_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   type ProdStationId = typeof prodStation;
   type SettingsSubTabId = typeof settingsSubTab;
@@ -4403,8 +4506,12 @@ export function AdminStoreManager({
         {
           key: 'inventory',
           label: 'کنترل موجودی انبار',
-          subtitle: 'بروزرسانی سریع موجودی و وضعیت کالاها',
+          subtitle: 'به‌روزرسانی سریع موجودی و وضعیت کالاها',
           tab: 'inventory',
+          badge:
+            stockAlertStats.totalAlertCount > 0
+              ? toFa(stockAlertStats.totalAlertCount)
+              : undefined,
           icon: <Boxes className="w-4 h-4 shrink-0" />,
         },
         {
@@ -4490,7 +4597,7 @@ export function AdminStoreManager({
         {
           key: 'prod_certificate',
           label: 'شناسنامه و آنالیز ISIRI',
-          subtitle: 'چاپ گواهی آزمایشگاهی و تاییدیه کیفی',
+          subtitle: 'چاپ گواهی آزمایشگاهی و تأییدیه کیفی',
           tab: 'production',
           prodStation: 'certificate',
           icon: <Award className="w-4 h-4 shrink-0" />,
@@ -4601,14 +4708,51 @@ export function AdminStoreManager({
     if (leaf.settingsSubTab) setSettingsSubTab(leaf.settingsSubTab);
     if (leaf.telegramSubTab) setTelegramSubTab(leaf.telegramSubTab);
     if (groupId) {
-      setOpenNavGroups((prev) => ({ ...prev, [groupId]: true }));
+      setOpenNavGroups({ [groupId]: true });
     }
     setActiveHeaderDropdown(null);
     setMobileMenuOpen(false);
+    setIsQuickSearchOpen(false);
+    setIsNotifPopoverOpen(false);
   };
 
+  const quickSearchResults = useMemo(() => {
+    const q = normalizeDigits(quickPanelSearch.trim()).toLowerCase();
+    if (!q) return { sections: [] as Array<{ groupId: string; groupLabel: string; leaf: CorporateNavLeaf }>, orders: [] as CustomerOrder[], products: [] as StoreProduct[] };
+
+    const sections: Array<{ groupId: string; groupLabel: string; leaf: CorporateNavLeaf }> = [];
+    for (const grp of adminDepartmentGroups) {
+      for (const leaf of grp.items) {
+        const hay = `${grp.label} ${leaf.label} ${leaf.subtitle || ''}`.toLowerCase();
+        if (hay.includes(q)) {
+          sections.push({ groupId: grp.id, groupLabel: grp.label, leaf });
+        }
+      }
+    }
+    const matchedOrders = orders
+      .filter((o) => {
+        const hay = normalizeDigits(
+          `${o.orderNumber} ${o.customerName} ${o.phoneNumber} ${o.city}`
+        ).toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 4);
+    const matchedProducts = products
+      .filter((p) => {
+        const hay = normalizeDigits(`${p.name} ${p.categoryLabel}`).toLowerCase();
+        return hay.includes(q);
+      })
+      .slice(0, 4);
+
+    return {
+      sections: sections.slice(0, 5),
+      orders: matchedOrders,
+      products: matchedProducts,
+    };
+  }, [quickPanelSearch, orders, products, pendingOrdersCount, pendingQuestionsCount, activeCatalogCount, stockAlertStats.totalAlertCount, signatories]);
+
   const activeBreadcrumbText = useMemo(() => {
-    if (adminTab === 'overview') return 'منوی کلی · نمای جامع داشبورد مدیریت';
+    if (adminTab === 'overview') return 'داشبورد تحلیلی و عملیاتی';
     for (const grp of adminDepartmentGroups) {
       for (const item of grp.items) {
         if (isLeafActive(item)) {
@@ -4624,10 +4768,38 @@ export function AdminStoreManager({
 
   return (
     <div className="space-y-4 text-right animate-fade-in" dir="rtl">
-      {/* Corporate Executive Command Header */}
+      {/* Unified Executive Top Bar */}
       <header className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs">
-        <div className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-stone-100 dark:border-stone-800">
-          <div className="flex items-center gap-3.5 min-w-0">
+        <div
+          ref={dropdownRibbonRef}
+          className="px-3.5 py-3 sm:px-4 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3"
+        >
+          {/* Right: Collapse Toggle + Brand + Active Breadcrumb */}
+          <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="lg:hidden w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 flex items-center justify-center shrink-0 transition-colors"
+              aria-label="باز و بسته کردن منو"
+              title="منوهای پنل مدیریت"
+            >
+              {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleSidebarCollapsed}
+              className="hidden lg:inline-flex w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 items-center justify-center shrink-0 transition-colors cursor-pointer"
+              aria-label={isSidebarCollapsed ? 'باز کردن منوی کناری' : 'جمع کردن منوی کناری'}
+              title={isSidebarCollapsed ? 'باز کردن منوی کناری' : 'جمع کردن منوی کناری'}
+            >
+              {isSidebarCollapsed ? (
+                <PanelRightOpen className="w-4 h-4" />
+              ) : (
+                <PanelRightClose className="w-4 h-4" />
+              )}
+            </button>
+
             <img
               src={resolveAssetOrApiUrl(settings.appLogoDataUrl, 'pwa-192x192.png')}
               alt={activeStoreName}
@@ -4638,40 +4810,186 @@ export function AdminStoreManager({
                   e.currentTarget.src = fallback;
                 }
               }}
-              className="w-12 h-12 rounded-xl object-cover border border-stone-200 dark:border-stone-700 bg-emerald-950 shrink-0"
+              className="w-9 h-9 rounded-xl object-cover border border-stone-200 dark:border-stone-700 bg-emerald-950 shrink-0"
             />
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                  داشبورد مدیریت سازمانی
-                </span>
-                <span className="text-stone-300 dark:text-stone-700">/</span>
-                <h1 className="text-base sm:text-lg font-extrabold text-stone-900 dark:text-stone-50 truncate">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <h1 className="text-sm font-extrabold text-stone-900 dark:text-stone-50 truncate max-w-[160px] sm:max-w-[220px]">
                   {activeStoreName}
                 </h1>
-              </div>
-              <div className="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400 flex-wrap">
-                <span className="font-semibold text-stone-700 dark:text-stone-300">
-                  {settings.managerFullName || 'مهندس علی وفایی'}
+                <span className="hidden sm:inline text-stone-300 dark:text-stone-700">·</span>
+                <span className="hidden sm:inline text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 truncate">
+                  مدیریت
                 </span>
-                <span className="text-stone-300 dark:text-stone-700">·</span>
-                <span className="truncate">{activeBreadcrumbText}</span>
+              </div>
+              <div className="text-[11px] text-stone-500 dark:text-stone-400 truncate max-w-[200px] sm:max-w-[260px]">
+                {activeBreadcrumbText}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap shrink-0">
-            <div
-              className="px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 font-mono tabular-nums text-[11px] flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              title={`ساعت و تاریخ دستگاه شما: ${deviceClock.weekdayDateStr}`}
-            >
-              <Clock className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span>{deviceClock.timeWithSecStr}</span>
-              <span className="text-stone-400 dark:text-stone-500 font-sans hidden xl:inline">
-                · {deviceClock.weekdayDateStr}
+          {/* Center: Quick Search Input */}
+          <div ref={quickSearchRef} className="relative order-3 lg:order-2 w-full lg:w-auto lg:flex-1 lg:max-w-md min-w-0">
+            <Search className="w-4 h-4 text-stone-400 dark:text-stone-500 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={quickPanelSearch}
+              onFocus={() => setIsQuickSearchOpen(true)}
+              onChange={(e) => {
+                setQuickPanelSearch(e.target.value);
+                setIsQuickSearchOpen(true);
+              }}
+              placeholder="جستجوی سریع در پنل... (بخش، سفارش، کالا)"
+              className="w-full h-9 pr-9 pl-8 rounded-xl bg-stone-50 dark:bg-stone-800/90 border border-stone-200 dark:border-stone-700 text-xs text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 focus:outline-none focus:border-emerald-600 dark:focus:border-emerald-500 transition-colors"
+            />
+            {quickPanelSearch && (
+              <button
+                type="button"
+                onClick={() => setQuickPanelSearch('')}
+                className="w-6 h-6 rounded-lg text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center"
+                aria-label="پاک کردن جستجو"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {isQuickSearchOpen && quickPanelSearch.trim().length > 0 && (
+              <div className="absolute right-0 left-0 top-full mt-2 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-700 shadow-2xl p-2 z-50 max-h-80 overflow-y-auto space-y-2">
+                {quickSearchResults.sections.length === 0 &&
+                quickSearchResults.orders.length === 0 &&
+                quickSearchResults.products.length === 0 ? (
+                  <div className="py-5 text-center text-xs text-stone-500 dark:text-stone-400">
+                    نتیجه‌ای برای «{quickPanelSearch}» یافت نشد.
+                  </div>
+                ) : (
+                  <>
+                    {quickSearchResults.sections.length > 0 && (
+                      <div className="space-y-0.5">
+                        <div className="px-2.5 py-1 text-[10px] font-bold text-stone-400 dark:text-stone-500">
+                          بخش‌های پنل
+                        </div>
+                        {quickSearchResults.sections.map(({ groupId, groupLabel, leaf }) => (
+                          <button
+                            key={leaf.key}
+                            type="button"
+                            onClick={() => {
+                              navigateToMenuEntry(leaf, groupId);
+                              setQuickPanelSearch('');
+                            }}
+                            className="w-full text-right px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-between gap-2 transition-colors"
+                          >
+                            <span className="flex items-center gap-2 min-w-0 text-xs font-bold text-stone-800 dark:text-stone-100">
+                              <span className="text-emerald-700 dark:text-emerald-400">{leaf.icon}</span>
+                              <span className="truncate">{leaf.label}</span>
+                            </span>
+                            <span className="text-[10px] text-stone-400 shrink-0">{groupLabel}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {quickSearchResults.orders.length > 0 && (
+                      <div className="space-y-0.5 border-t border-stone-100 dark:border-stone-800 pt-1.5">
+                        <div className="px-2.5 py-1 text-[10px] font-bold text-stone-400 dark:text-stone-500">
+                          سفارش‌ها
+                        </div>
+                        {quickSearchResults.orders.map((order) => (
+                          <button
+                            key={order.orderNumber}
+                            type="button"
+                            onClick={() => {
+                              setSelectedOrder(order);
+                              setAdminTab('orders');
+                              setOpenNavGroups({ sales_group: true });
+                              setIsQuickSearchOpen(false);
+                              setQuickPanelSearch('');
+                            }}
+                            className="w-full text-right px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-between gap-2 transition-colors"
+                          >
+                            <span className="min-w-0 text-xs">
+                              <span className="font-bold text-stone-800 dark:text-stone-100">{order.customerName}</span>
+                              <span className="text-stone-400 mx-1.5">·</span>
+                              <span className="text-stone-500 dark:text-stone-400 tabular-nums">#{toFa(order.orderNumber)}</span>
+                            </span>
+                            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                              {formatPriceFa(order.finalPayableToman, 'ت')}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {quickSearchResults.products.length > 0 && (
+                      <div className="space-y-0.5 border-t border-stone-100 dark:border-stone-800 pt-1.5">
+                        <div className="px-2.5 py-1 text-[10px] font-bold text-stone-400 dark:text-stone-500">
+                          کالاها
+                        </div>
+                        {quickSearchResults.products.map((product) => (
+                          <button
+                            key={product.id}
+                            type="button"
+                            onClick={() => {
+                              setAdminTab('products');
+                              setOpenNavGroups({ store_group: true });
+                              setIsQuickSearchOpen(false);
+                              setQuickPanelSearch('');
+                            }}
+                            className="w-full text-right px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 flex items-center justify-between gap-2 transition-colors"
+                          >
+                            <span className="text-xs font-bold text-stone-800 dark:text-stone-100 truncate">
+                              {product.name}
+                            </span>
+                            <span className="text-[10px] text-stone-400 shrink-0">{product.categoryLabel}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Left: Compact Connection Dots, Sync, Notifications, Storefront Button */}
+          <div className="order-2 lg:order-3 flex items-center gap-2 shrink-0">
+            {/* Compact Live Status Indicators */}
+            <div className="hidden xl:flex items-center gap-2.5 px-2.5 h-9 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700/80 text-[10px] font-semibold text-stone-600 dark:text-stone-300">
+              <span
+                className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                title={githubPagesConnected ? 'GitHub Pages متصل است' : 'GitHub Pages متصل نیست'}
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    githubPagesConnected ? 'bg-emerald-500' : 'bg-rose-500'
+                  }`}
+                />
+                <span>GitHub</span>
+              </span>
+              <span className="w-px h-3 bg-stone-200 dark:bg-stone-700" />
+              <span
+                className="inline-flex items-center gap-1.5 whitespace-nowrap"
+                title={
+                  telegramConnected
+                    ? 'دیتابیس تلگرام متصل است'
+                    : telegramSyncing
+                    ? 'در حال همگام‌سازی تلگرام'
+                    : 'دیتابیس تلگرام روی ذخیره محلی است'
+                }
+              >
+                <span
+                  className={`w-2 h-2 rounded-full shrink-0 ${
+                    telegramConnected
+                      ? 'bg-emerald-500'
+                      : telegramSyncing
+                      ? 'bg-amber-400'
+                      : 'bg-rose-500'
+                  }`}
+                />
+                <span>تلگرام</span>
               </span>
             </div>
 
+            {/* Compact Telegram Publish/Sync */}
             <button
               type="button"
               disabled={isPublishingTelegram}
@@ -4689,180 +5007,175 @@ export function AdminStoreManager({
                   setIsPublishingTelegram(false);
                 }
               }}
-              className={`whitespace-nowrap shrink-0 px-3.5 py-2 font-bold rounded-xl text-xs transition-colors flex items-center gap-1.5 ${
+              className={`h-9 px-2.5 sm:px-3 rounded-xl text-[11px] font-bold transition-colors flex items-center gap-1.5 shrink-0 cursor-pointer disabled:opacity-60 ${
                 hasPendingTelegramPublish
                   ? 'bg-amber-500 hover:bg-amber-400 text-stone-950'
-                  : 'bg-sky-700 hover:bg-sky-600 text-white'
-              } disabled:opacity-60`}
-              title="انتشار تجمیعی تغییرات ذخیره‌شده به پایگاه داده تلگرام"
+                  : 'bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200'
+              }`}
+              title={
+                hasPendingTelegramPublish
+                  ? 'انتشار تغییرات ذخیره‌شده به تلگرام'
+                  : 'همگام‌سازی با تلگرام'
+              }
             >
               <Send className="w-3.5 h-3.5 shrink-0" />
-              <span>
+              <span className="hidden sm:inline whitespace-nowrap">
                 {isPublishingTelegram
-                  ? 'در حال انتشار...'
+                  ? 'انتشار...'
                   : hasPendingTelegramPublish
-                  ? 'انتشار تغییرات به تلگرام'
-                  : 'همگام‌سازی تلگرام'}
+                  ? 'انتشار تلگرام'
+                  : 'همگام‌سازی'}
               </span>
             </button>
 
+            {/* Notifications Bell */}
+            <div ref={notifPopoverRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setIsNotifPopoverOpen((v) => !v)}
+                className="relative w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 border border-stone-200 dark:border-stone-700 text-stone-700 dark:text-stone-200 flex items-center justify-center transition-colors cursor-pointer"
+                aria-label="اعلان‌ها"
+                title="اعلان‌های فوری پنل"
+              >
+                <Bell className="w-4 h-4" />
+                {totalNotificationsCount > 0 && (
+                  <span className="absolute -top-1 -left-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold tabular-nums flex items-center justify-center leading-none border-2 border-white dark:border-stone-900">
+                    {toFa(totalNotificationsCount > 99 ? '99+' : totalNotificationsCount)}
+                  </span>
+                )}
+              </button>
+
+              {isNotifPopoverOpen && (
+                <div className="absolute left-0 top-full mt-2 w-72 sm:w-80 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-700 shadow-2xl p-3 z-50 space-y-2">
+                  <div className="flex items-center justify-between border-b border-stone-100 dark:border-stone-800 pb-2">
+                    <span className="text-xs font-extrabold text-stone-900 dark:text-stone-100">
+                      اعلان‌های عملیاتی
+                    </span>
+                    <span className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                      {toFa(totalNotificationsCount)} مورد
+                    </span>
+                  </div>
+
+                  {totalNotificationsCount === 0 ? (
+                    <div className="py-5 text-center text-xs text-stone-500 dark:text-stone-400">
+                      هیچ مورد فوری در انتظار اقدام نیست.
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5 text-xs">
+                      {pendingOrdersCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOrderFilterStatus('registered');
+                            setAdminTab('orders');
+                            setOpenNavGroups({ sales_group: true });
+                            setIsNotifPopoverOpen(false);
+                          }}
+                          className="w-full text-right p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 hover:bg-amber-100 dark:hover:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <span className="font-bold text-amber-900 dark:text-amber-300">
+                            سفارش‌های در انتظار تماس
+                          </span>
+                          <span className="font-extrabold text-amber-700 dark:text-amber-400 tabular-nums">
+                            {toFa(pendingOrdersCount)}
+                          </span>
+                        </button>
+                      )}
+                      {stockAlertStats.totalAlertCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminTab('inventory');
+                            setOpenNavGroups({ store_group: true });
+                            setIsNotifPopoverOpen(false);
+                          }}
+                          className="w-full text-right p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 border border-rose-200/80 dark:border-rose-800/60 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <span className="font-bold text-rose-900 dark:text-rose-300">
+                            کالاهای ناموجود یا کم‌موجود
+                          </span>
+                          <span className="font-extrabold text-rose-700 dark:text-rose-400 tabular-nums">
+                            {toFa(stockAlertStats.totalAlertCount)}
+                          </span>
+                        </button>
+                      )}
+                      {pendingQuestionsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminTab('smart_bot');
+                            setOpenNavGroups({ content_group: true });
+                            setIsNotifPopoverOpen(false);
+                          }}
+                          className="w-full text-right p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 dark:hover:bg-sky-950/50 border border-sky-200/80 dark:border-sky-800/60 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <span className="font-bold text-sky-900 dark:text-sky-300">
+                            سوالات بی‌پاسخ مشتریان
+                          </span>
+                          <span className="font-extrabold text-sky-700 dark:text-sky-400 tabular-nums">
+                            {toFa(pendingQuestionsCount)}
+                          </span>
+                        </button>
+                      )}
+                      {pendingReviewsCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdminTab('loyalty');
+                            setOpenNavGroups({ sales_group: true });
+                            setIsNotifPopoverOpen(false);
+                          }}
+                          className="w-full text-right p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 hover:bg-stone-100 dark:hover:bg-stone-800 border border-stone-200 dark:border-stone-700 flex items-center justify-between gap-2 transition-colors"
+                        >
+                          <span className="font-bold text-stone-800 dark:text-stone-200">
+                            نظرات در انتظار تأیید
+                          </span>
+                          <span className="font-extrabold text-stone-700 dark:text-stone-300 tabular-nums">
+                            {toFa(pendingReviewsCount)}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* View Storefront Button */}
             <button
               type="button"
               onClick={onPreviewCustomerApp}
-              className="whitespace-nowrap shrink-0 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs transition-colors flex items-center gap-1.5"
-              title="مشاهده نسخه مشتریان"
+              className="h-9 whitespace-nowrap shrink-0 px-3 sm:px-3.5 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-xl text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
+              title="مشاهده فروشگاه مشتریان"
             >
               <ExternalLink className="w-3.5 h-3.5 shrink-0" />
-              <span>فروشگاه مشتریان</span>
+              <span className="hidden sm:inline">مشاهده فروشگاه</span>
+              <span className="sm:hidden">فروشگاه</span>
             </button>
           </div>
         </div>
 
-        {/* Corporate Top Navigation Ribbon: Overview + Structured Dropdown Menus (Desktop & Tablet) */}
-        <div
-          ref={dropdownRibbonRef}
-          className="px-3 sm:px-4 py-2.5 bg-stone-50/70 dark:bg-stone-950/50 rounded-b-2xl flex items-center justify-between gap-2 relative"
-        >
-          <div className="flex items-center gap-1.5 flex-wrap">
+        {/* Mobile / Tablet Expandable Menu Drawer */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-stone-200 dark:border-stone-800 p-3 bg-white dark:bg-stone-900 rounded-b-2xl space-y-2">
             <button
               type="button"
               onClick={() => {
                 setAdminTab('overview');
-                setActiveHeaderDropdown(null);
                 setMobileMenuOpen(false);
               }}
-              className={`whitespace-nowrap shrink-0 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border ${
+              className={`w-full px-3 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2 transition-colors ${
                 adminTab === 'overview'
-                  ? 'bg-emerald-800 border-emerald-800 text-white'
-                  : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-200 hover:bg-stone-100 dark:hover:bg-stone-800'
+                  ? 'bg-emerald-700 text-white'
+                  : 'bg-stone-50 dark:bg-stone-800 text-stone-800 dark:text-stone-100'
               }`}
             >
-              <LayoutDashboard className="w-3.5 h-3.5 shrink-0" />
-              <span>منوی کلی</span>
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span>داشبورد اصلی</span>
             </button>
 
-            {/* Desktop Horizontal Clickable Dropdown Menus */}
-            <div className="hidden lg:flex items-center gap-1.5 flex-wrap">
-              {adminDepartmentGroups.map((group) => {
-                const isGroupOpen = activeHeaderDropdown === group.id;
-                const isGroupActive = adminTab !== 'overview' && group.items.some((it) => isLeafActive(it));
-                return (
-                  <div key={group.id} className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setActiveHeaderDropdown((prev) => (prev === group.id ? null : group.id))}
-                      aria-expanded={isGroupOpen}
-                      className={`whitespace-nowrap shrink-0 px-3 py-2 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 border ${
-                        isGroupActive || isGroupOpen
-                          ? 'bg-stone-900 dark:bg-stone-100 border-stone-900 dark:border-stone-100 text-white dark:text-stone-900'
-                          : 'bg-white dark:bg-stone-900 border-stone-200 dark:border-stone-800 text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
-                      }`}
-                    >
-                      {group.icon}
-                      <span>{group.label}</span>
-                      {group.badge && (
-                        <span className="font-mono tabular-nums text-[10px] opacity-85">
-                          ({group.badge})
-                        </span>
-                      )}
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 shrink-0 transition-transform ${
-                          isGroupOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
-
-                    {isGroupOpen && (
-                      <div className="absolute right-0 top-full mt-2 w-72 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-700 shadow-xl p-2 z-50 space-y-1">
-                        <div className="px-2.5 py-1.5 border-b border-stone-100 dark:border-stone-800 mb-1">
-                          <div className="text-[11px] font-extrabold text-stone-900 dark:text-stone-100">
-                            {group.label}
-                          </div>
-                          <div className="text-[10px] text-stone-500 dark:text-stone-400">
-                            {group.shortDesc}
-                          </div>
-                        </div>
-                        {group.items.map((leaf) => {
-                          const active = isLeafActive(leaf);
-                          return (
-                            <button
-                              key={leaf.key}
-                              type="button"
-                              onClick={() => navigateToMenuEntry(leaf, group.id)}
-                              className={`w-full text-right px-2.5 py-2 rounded-xl transition-colors flex items-start justify-between gap-2 ${
-                                active
-                                  ? 'bg-emerald-800 text-white'
-                                  : 'hover:bg-stone-100 dark:hover:bg-stone-800 text-stone-800 dark:text-stone-200'
-                              }`}
-                            >
-                              <div className="flex items-start gap-2 min-w-0">
-                                <span className="mt-0.5">{leaf.icon}</span>
-                                <div className="min-w-0">
-                                  <div className="text-xs font-bold truncate">{leaf.label}</div>
-                                  {leaf.subtitle && (
-                                    <div
-                                      className={`text-[10px] truncate mt-0.5 ${
-                                        active ? 'text-emerald-100' : 'text-stone-500 dark:text-stone-400'
-                                      }`}
-                                    >
-                                      {leaf.subtitle}
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
-                              {leaf.badge && (
-                                <span
-                                  className={`text-[10px] font-mono tabular-nums font-bold shrink-0 mt-0.5 ${
-                                    active ? 'text-white' : 'text-stone-500 dark:text-stone-400'
-                                  }`}
-                                >
-                                  {leaf.badge}
-                                </span>
-                              )}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="hidden md:inline-flex items-center gap-1.5 text-[11px] font-bold text-stone-600 dark:text-stone-300 whitespace-nowrap">
-              {syncState.status === 'synced' ? (
-                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              ) : (
-                <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-              )}
-              <span>
-                {syncState.status === 'synced'
-                  ? 'دیتابیس تلگرام متصل'
-                  : syncState.status === 'syncing'
-                  ? 'در حال همگام‌سازی...'
-                  : 'ذخیره محلی'}
-              </span>
-            </span>
-
-            {/* Mobile/Tablet Dropdown Directory Trigger */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="lg:hidden whitespace-nowrap shrink-0 px-3 py-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-stone-100 text-xs font-bold flex items-center gap-1.5"
-            >
-              {mobileMenuOpen ? <X className="w-4 h-4 shrink-0" /> : <Menu className="w-4 h-4 shrink-0" />}
-              <span>منوهای بخش‌ها</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile / Tablet Expandable Dropdown Menu Drawer */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-stone-200 dark:border-stone-800 p-3 bg-white dark:bg-stone-900 rounded-b-2xl space-y-2">
             {adminDepartmentGroups.map((group) => {
-              const isExpanded = openNavGroups[group.id] ?? true;
+              const isExpanded = Boolean(openNavGroups[group.id]);
               return (
                 <div
                   key={group.id}
@@ -4871,7 +5184,7 @@ export function AdminStoreManager({
                   <button
                     type="button"
                     onClick={() =>
-                      setOpenNavGroups((prev) => ({ ...prev, [group.id]: !isExpanded }))
+                      setOpenNavGroups(isExpanded ? {} : { [group.id]: true })
                     }
                     className="w-full px-3 py-2.5 bg-stone-50 dark:bg-stone-800/70 flex items-center justify-between text-xs font-bold text-stone-900 dark:text-stone-100"
                   >
@@ -4879,7 +5192,7 @@ export function AdminStoreManager({
                       {group.icon}
                       <span>{group.label}</span>
                       {group.badge && (
-                        <span className="font-mono tabular-nums text-[10px] text-amber-700 dark:text-amber-400">
+                        <span className="tabular-nums text-[10px] text-amber-700 dark:text-amber-400">
                           ({group.badge})
                         </span>
                       )}
@@ -4897,7 +5210,7 @@ export function AdminStoreManager({
                             onClick={() => navigateToMenuEntry(leaf, group.id)}
                             className={`w-full text-right px-3 py-2 rounded-lg text-xs font-bold flex items-center justify-between gap-2 ${
                               active
-                                ? 'bg-emerald-800 text-white'
+                                ? 'bg-emerald-700 text-white'
                                 : 'text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800'
                             }`}
                           >
@@ -4906,7 +5219,7 @@ export function AdminStoreManager({
                               <span className="truncate">{leaf.label}</span>
                             </span>
                             {leaf.badge && (
-                              <span className="font-mono tabular-nums text-[10px] shrink-0">
+                              <span className="tabular-nums text-[10px] shrink-0">
                                 {leaf.badge}
                               </span>
                             )}
@@ -4918,6 +5231,21 @@ export function AdminStoreManager({
                 </div>
               );
             })}
+
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-stone-50 dark:bg-stone-800/60 border border-stone-200 dark:border-stone-800 text-[11px] text-stone-600 dark:text-stone-300">
+              <span className="inline-flex items-center gap-1.5">
+                <span className={`w-2 h-2 rounded-full ${githubPagesConnected ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                <span>GitHub Pages</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    telegramConnected ? 'bg-emerald-500' : telegramSyncing ? 'bg-amber-400' : 'bg-rose-500'
+                  }`}
+                />
+                <span>{telegramConnected ? 'تلگرام متصل' : telegramSyncing ? 'در حال همگام‌سازی' : 'ذخیره محلی'}</span>
+              </span>
+            </div>
           </div>
         )}
       </header>
@@ -4929,7 +5257,7 @@ export function AdminStoreManager({
             <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{settingsSavedMessage}</span>
           </div>
-          <span className="text-[10px] bg-emerald-800 px-2.5 py-1 rounded-lg font-mono whitespace-nowrap shrink-0">
+          <span className="text-[10px] bg-emerald-800 px-2.5 py-1 rounded-lg whitespace-nowrap shrink-0">
             همگام با تلگرام و گیت‌هاب
           </span>
         </div>
@@ -4944,62 +5272,89 @@ export function AdminStoreManager({
         </div>
       )}
 
-      {/* Desktop Two-Column Corporate Workspace: Expandable Accordion Sidebar + Main Workspace */}
-      <div className="flex flex-col lg:flex-row gap-5 items-start">
-        <aside className="hidden lg:block w-64 shrink-0 sticky top-20 space-y-3">
-          <div className="bg-white dark:bg-stone-900 rounded-2xl p-2.5 border border-stone-200 dark:border-stone-800 space-y-2">
+      {/* Desktop Two-Column Workspace: Collapsible Single-Open Accordion Sidebar + Main Workspace */}
+      <div className="flex flex-col lg:flex-row gap-4 sm:gap-5 items-start">
+        <aside
+          className={`hidden lg:flex flex-col shrink-0 sticky top-20 transition-all duration-200 ${
+            isSidebarCollapsed ? 'w-[72px]' : 'w-64'
+          }`}
+        >
+          <div className="bg-white dark:bg-stone-900 rounded-2xl p-2 border border-stone-200 dark:border-stone-800 space-y-1.5">
             <button
               type="button"
               onClick={() => setAdminTab('overview')}
-              className={`w-full px-3 py-2.5 rounded-xl text-xs font-extrabold transition-colors flex items-center justify-between gap-2 ${
+              title="داشبورد اصلی"
+              className={`w-full rounded-xl text-xs font-extrabold transition-colors flex items-center cursor-pointer ${
+                isSidebarCollapsed ? 'justify-center px-2 py-2.5' : 'justify-between px-3 py-2.5 gap-2'
+              } ${
                 adminTab === 'overview'
-                  ? 'bg-emerald-800 text-white'
+                  ? 'bg-emerald-700 text-white'
                   : 'text-stone-800 dark:text-stone-100 hover:bg-stone-100 dark:hover:bg-stone-800'
               }`}
             >
-              <span className="flex items-center gap-2">
+              <span className="flex items-center gap-2.5 min-w-0">
                 <LayoutDashboard className="w-4 h-4 shrink-0" />
-                <span>منوی کلی داشبورد</span>
+                {!isSidebarCollapsed && <span className="truncate">داشبورد اصلی</span>}
               </span>
             </button>
 
-            <div className="border-t border-stone-100 dark:border-stone-800 pt-2 space-y-1.5">
+            <div className="border-t border-stone-100 dark:border-stone-800 pt-1.5 space-y-1">
               {adminDepartmentGroups.map((group) => {
-                const isExpanded = Boolean(openNavGroups[group.id]);
+                const isExpanded = !isSidebarCollapsed && Boolean(openNavGroups[group.id]);
                 const hasActiveLeaf = adminTab !== 'overview' && group.items.some((it) => isLeafActive(it));
                 return (
-                  <div key={group.id} className="space-y-1">
+                  <div key={group.id} className="space-y-0.5">
                     <button
                       type="button"
-                      onClick={() =>
-                        setOpenNavGroups((prev) => ({ ...prev, [group.id]: !isExpanded }))
-                      }
-                      className={`w-full px-2.5 py-2 rounded-xl text-[11px] font-extrabold transition-colors flex items-center justify-between gap-2 ${
+                      title={group.label}
+                      onClick={() => {
+                        if (isSidebarCollapsed) {
+                          setIsSidebarCollapsed(false);
+                          try {
+                            window.localStorage.setItem('rostar_admin_sidebar_collapsed', '0');
+                          } catch {
+                            // ignore storage errors
+                          }
+                          setOpenNavGroups({ [group.id]: true });
+                          return;
+                        }
+                        setOpenNavGroups(isExpanded ? {} : { [group.id]: true });
+                      }}
+                      className={`w-full rounded-xl text-[11px] font-extrabold transition-colors flex items-center cursor-pointer ${
+                        isSidebarCollapsed ? 'justify-center px-2 py-2.5 relative' : 'justify-between px-2.5 py-2 gap-2'
+                      } ${
                         hasActiveLeaf
-                          ? 'bg-stone-100 dark:bg-stone-800 text-stone-900 dark:text-stone-100'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                          : isExpanded
+                          ? 'bg-stone-100 dark:bg-stone-800/80 text-stone-900 dark:text-stone-100'
                           : 'text-stone-600 dark:text-stone-400 hover:bg-stone-50 dark:hover:bg-stone-800/60'
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0 truncate">
                         {group.icon}
-                        <span className="truncate">{group.label}</span>
+                        {!isSidebarCollapsed && <span className="truncate">{group.label}</span>}
                       </span>
-                      <span className="flex items-center gap-1.5 shrink-0">
-                        {group.badge && (
-                          <span className="font-mono tabular-nums text-[10px] text-amber-700 dark:text-amber-400">
-                            {group.badge}
-                          </span>
-                        )}
-                        {isExpanded ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
-                      </span>
+                      {!isSidebarCollapsed && (
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {group.badge && (
+                            <span className="tabular-nums text-[10px] text-amber-700 dark:text-amber-400">
+                              {group.badge}
+                            </span>
+                          )}
+                          {isExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </span>
+                      )}
+                      {isSidebarCollapsed && group.badge && (
+                        <span className="absolute top-1.5 left-1.5 w-2 h-2 rounded-full bg-amber-500" />
+                      )}
                     </button>
 
                     {isExpanded && (
-                      <div className="pr-2 space-y-0.5">
+                      <div className="pr-2 space-y-0.5 pt-0.5">
                         {group.items.map((leaf) => {
                           const active = isLeafActive(leaf);
                           return (
@@ -5007,11 +5362,11 @@ export function AdminStoreManager({
                               key={leaf.key}
                               type="button"
                               onClick={() => navigateToMenuEntry(leaf, group.id)}
-                              className={`w-full px-2.5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-between gap-2 ${
+                              className={`w-full px-2.5 py-2 rounded-xl text-xs font-bold transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                                 active
                                   ? leaf.tab === 'telegram'
                                     ? 'bg-sky-700 text-white'
-                                    : 'bg-emerald-800 text-white'
+                                    : 'bg-emerald-700 text-white'
                                   : 'text-stone-700 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800/80'
                               }`}
                             >
@@ -5021,7 +5376,7 @@ export function AdminStoreManager({
                               </span>
                               {leaf.badge && (
                                 <span
-                                  className={`text-[10px] font-mono tabular-nums shrink-0 ${
+                                  className={`text-[10px] tabular-nums shrink-0 ${
                                     active ? 'text-white' : 'text-stone-500 dark:text-stone-400'
                                   }`}
                                 >
@@ -5037,307 +5392,511 @@ export function AdminStoreManager({
                 );
               })}
             </div>
-          </div>
 
-          {(githubServerStatus?.autoConfigured || settings.githubPagesEnabled) && computedGithubPagesUrl && (
-            <div className="bg-white dark:bg-stone-900 rounded-2xl p-3.5 border border-stone-200 dark:border-stone-800 space-y-2 text-[11px]">
-              <div className="font-bold text-stone-800 dark:text-stone-200 flex items-center justify-between gap-1">
-                <span>سایت GitHub Pages</span>
-                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-400">متصل</span>
-              </div>
-              <p className="text-[10.5px] text-stone-500 dark:text-stone-400 leading-relaxed">
-                تغییرات کاتالوگ و نام فروشگاه به‌صورت خودکار به نسخه گیت‌هاب ارسال می‌شود.
-              </p>
-              <a
-                href={computedGithubPagesUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block text-center py-1.5 px-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 font-bold text-stone-800 dark:text-stone-200 transition-colors"
-              >
-                باز کردن فروشگاه گیت‌هاب
-              </a>
+            {/* Compact Single-Line GitHub Pages Status Footer */}
+            <div className="border-t border-stone-100 dark:border-stone-800 pt-2 mt-1">
+              {computedGithubPagesUrl ? (
+                <a
+                  href={computedGithubPagesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  title={
+                    githubPagesConnected
+                      ? 'سایت GitHub Pages متصل است — باز کردن لینک'
+                      : 'سایت GitHub Pages'
+                  }
+                  className={`w-full rounded-xl px-2.5 py-2 text-[11px] font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors flex items-center ${
+                    isSidebarCollapsed ? 'justify-center' : 'justify-between gap-2'
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        githubPagesConnected ? 'bg-emerald-500' : 'bg-rose-500'
+                      }`}
+                    />
+                    {!isSidebarCollapsed && (
+                      <span className="truncate">GitHub Pages</span>
+                    )}
+                  </span>
+                  {!isSidebarCollapsed && (
+                    <ExternalLink className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                  )}
+                </a>
+              ) : (
+                <div
+                  className={`w-full px-2.5 py-2 text-[11px] font-semibold text-stone-500 dark:text-stone-400 flex items-center ${
+                    isSidebarCollapsed ? 'justify-center' : 'justify-between gap-2'
+                  }`}
+                  title="GitHub Pages پیکربندی نشده"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                    {!isSidebarCollapsed && <span className="truncate">GitHub Pages</span>}
+                  </span>
+                  {!isSidebarCollapsed && <span className="text-[10px]">غیرفعال</span>}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </aside>
 
         <div className="flex-1 min-w-0 w-full space-y-5">
 
-      {/* ===================== TAB 0: CORPORATE EXECUTIVE OVERVIEW ===================== */}
+      {/* ===================== TAB 0: EXECUTIVE DASHBOARD OVERVIEW ===================== */}
       {adminTab === 'overview' && (
         <div className="space-y-5">
-          {/* Executive KPI Metrics Row */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <button
-              type="button"
-              onClick={() => setAdminTab('orders')}
-              className="text-right bg-white dark:bg-stone-900 rounded-2xl p-4 border border-stone-200 dark:border-stone-800 hover:border-emerald-400 dark:hover:border-emerald-700 transition-colors flex items-center justify-between gap-2"
-            >
-              <div>
-                <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">کل سفارشات ثبت‌شده</div>
-                <div className="text-xl font-extrabold text-stone-900 dark:text-stone-100 font-mono tabular-nums mt-1">
-                  {orders.length.toLocaleString('fa-IR')}
-                </div>
-              </div>
-              <span className="w-10 h-10 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-stone-700 dark:text-stone-300 shrink-0">
-                <ShoppingCart className="w-5 h-5" />
-              </span>
-            </button>
-
+          {/* Row 1: 4 Equal Symmetric KPI Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 items-stretch">
             <button
               type="button"
               onClick={() => {
                 setOrderFilterStatus('registered');
                 setAdminTab('orders');
+                setOpenNavGroups({ sales_group: true });
               }}
-              className="text-right bg-white dark:bg-stone-900 rounded-2xl p-4 border border-stone-200 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-700 transition-colors flex items-center justify-between gap-2"
+              className="text-right h-full bg-white dark:bg-stone-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-stone-800 hover:border-amber-500/70 dark:hover:border-amber-600/70 transition-colors flex flex-col justify-between gap-3 cursor-pointer"
             >
-              <div>
-                <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">سفارشات در انتظار تایید</div>
-                <div className="text-xl font-extrabold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
-                  {pendingOrdersCount.toLocaleString('fa-IR')}
+              <div className="flex items-start justify-between gap-3">
+                <div className="text-xs font-semibold text-stone-600 dark:text-stone-400 leading-snug">
+                  سفارش‌های جدید / در انتظار تماس
+                </div>
+                <span className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Clock className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="text-2xl font-extrabold text-amber-700 dark:text-amber-400 tabular-nums">
+                  {toFa(pendingOrdersCount)}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  از مجموع {toFa(orders.length)} سفارش ثبت‌شده
                 </div>
               </div>
-              <span className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
-                <Clock className="w-5 h-5" />
-              </span>
             </button>
 
             <button
               type="button"
-              onClick={() => setAdminTab('smart_bot')}
-              className="text-right bg-white dark:bg-stone-900 rounded-2xl p-4 border border-stone-200 dark:border-stone-800 hover:border-sky-400 dark:hover:border-sky-700 transition-colors flex items-center justify-between gap-2"
+              onClick={() => {
+                setAdminTab('analytics');
+                setOpenNavGroups({ sales_group: true });
+              }}
+              className="text-right h-full bg-white dark:bg-stone-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-stone-800 hover:border-emerald-500/70 dark:hover:border-emerald-600/70 transition-colors flex flex-col justify-between gap-3 cursor-pointer"
             >
-              <div>
-                <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">سوالات بی‌پاسخ مشتریان</div>
-                <div className="text-xl font-extrabold text-sky-800 dark:text-sky-400 font-mono tabular-nums mt-1">
-                  {pendingQuestionsCount.toLocaleString('fa-IR')}
+              <div className="flex items-start justify-between gap-3">
+                <div className="text-xs font-semibold text-stone-600 dark:text-stone-400 leading-snug">
+                  جمع فروش ثبت‌شده
                 </div>
-                <div className="text-[10px] text-stone-500 dark:text-stone-400 mt-0.5 font-mono tabular-nums">
-                  منتشرشده در نکات طلایی: {answeredQuestionsCount.toLocaleString('fa-IR')}
+                <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xl sm:text-2xl font-extrabold text-emerald-700 dark:text-emerald-400 tabular-nums truncate">
+                  {formatPriceFa(totalSalesToman, 'تومان')}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  {toFa(nonCancelledOrders.length)} سفارش فعال (بدون لغوشده)
                 </div>
               </div>
-              <span className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 flex items-center justify-center text-sky-700 dark:text-sky-400 shrink-0">
-                <HelpCircle className="w-5 h-5" />
-              </span>
             </button>
 
             <button
               type="button"
-              onClick={() => setAdminTab('products')}
-              className="text-right bg-white dark:bg-stone-900 rounded-2xl p-4 border border-stone-200 dark:border-stone-800 hover:border-emerald-400 dark:hover:border-emerald-700 transition-colors flex items-center justify-between gap-2"
+              onClick={() => {
+                setAdminTab('inventory');
+                setOpenNavGroups({ store_group: true });
+              }}
+              className={`text-right h-full bg-white dark:bg-stone-900 rounded-2xl p-4 sm:p-5 border transition-colors flex flex-col justify-between gap-3 cursor-pointer ${
+                stockAlertStats.outOfStockCount > 0
+                  ? 'border-rose-300 dark:border-rose-800/80 hover:border-rose-500'
+                  : stockAlertStats.lowStockCount > 0
+                  ? 'border-amber-300 dark:border-amber-800/80 hover:border-amber-500'
+                  : 'border-stone-200 dark:border-stone-800 hover:border-emerald-500/70'
+              }`}
             >
-              <div>
-                <div className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">کالاهای فعال کاتالوگ</div>
-                <div className="text-xl font-extrabold text-emerald-800 dark:text-emerald-400 font-mono tabular-nums mt-1">
-                  {activeCatalogCount.toLocaleString('fa-IR')}
+              <div className="flex items-start justify-between gap-3">
+                <div className="text-xs font-semibold text-stone-600 dark:text-stone-400 leading-snug">
+                  کالاهای ناموجود یا کم‌موجود
+                </div>
+                <span
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    stockAlertStats.outOfStockCount > 0
+                      ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400'
+                      : stockAlertStats.lowStockCount > 0
+                      ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400'
+                      : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400'
+                  }`}
+                >
+                  {stockAlertStats.totalAlertCount > 0 ? (
+                    <AlertTriangle className="w-4 h-4" />
+                  ) : (
+                    <Boxes className="w-4 h-4" />
+                  )}
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div
+                  className={`text-2xl font-extrabold tabular-nums ${
+                    stockAlertStats.outOfStockCount > 0
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : stockAlertStats.lowStockCount > 0
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-stone-900 dark:text-stone-100'
+                  }`}
+                >
+                  {toFa(stockAlertStats.totalAlertCount)}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  {stockAlertStats.totalAlertCount > 0
+                    ? `${toFa(stockAlertStats.outOfStockCount)} ناموجود · ${toFa(stockAlertStats.lowStockCount)} کم‌موجود`
+                    : `${toFa(activeCatalogCount)} کالای فعال با موجودی مناسب`}
                 </div>
               </div>
-              <span className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 flex items-center justify-center text-emerald-700 dark:text-emerald-400 shrink-0">
-                <Tags className="w-5 h-5" />
-              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingQuestionsCount > 0) {
+                  setAdminTab('smart_bot');
+                  setOpenNavGroups({ content_group: true });
+                } else {
+                  setAdminTab('loyalty');
+                  setOpenNavGroups({ sales_group: true });
+                }
+              }}
+              className="text-right h-full bg-white dark:bg-stone-900 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-stone-800 hover:border-sky-500/70 dark:hover:border-sky-600/70 transition-colors flex flex-col justify-between gap-3 cursor-pointer"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="text-xs font-semibold text-stone-600 dark:text-stone-400 leading-snug">
+                  نظرات و سوالات در انتظار تأیید
+                </div>
+                <span className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <HelpCircle className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="space-y-1">
+                <div className="text-2xl font-extrabold text-sky-700 dark:text-sky-400 tabular-nums">
+                  {toFa(pendingModerationCount)}
+                </div>
+                <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                  {toFa(pendingQuestionsCount)} سوال · {toFa(pendingReviewsCount)} نظر · {toFa(answeredQuestionsCount)} منتشرشده
+                </div>
+              </div>
             </button>
           </div>
 
-          {/* Global Store Name Quick Control Panel */}
-          <div className="bg-white dark:bg-stone-900 rounded-2xl p-5 border border-stone-200 dark:border-stone-800 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
-                  <Store className="w-5 h-5" />
-                </div>
-                <div>
+          {/* Row 2: 70/30 Split — Urgent Tasks & Recent Orders (Right) + Live Production Status (Left) */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+            {/* Right Column (~67%): Urgent Actions & Recent Orders */}
+            <section className="xl:col-span-8 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 flex flex-col overflow-hidden">
+              <div className="px-4 sm:px-5 py-4 border-b border-stone-100 dark:border-stone-800 flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">
-                    نام فروشگاه (تنظیم سراسری در کل بخش‌های برنامه)
+                    کارهای فوری و سفارش‌های اخیر
                   </h2>
-                  <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
-                    با تغییر نام فروشگاه در این بخش، عنوان فروشگاه هم‌زمان در محصولات، هواشناسی، باشگاه گالری، دانشنامه و مقالات بروزرسانی می‌شود.
+                  <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                    اولویت‌بندی‌شده بر اساس سفارش‌های در انتظار تماس و جدیدترین ثبت‌ها
                   </p>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() =>
-                  navigateToMenuEntry(
-                    {
-                      key: 'branding',
-                      label: 'برندینگ',
-                      tab: 'settings',
-                      settingsSubTab: 'branding',
-                      icon: <Palette className="w-4 h-4" />,
-                    },
-                    'store_group'
-                  )
-                }
-                className="whitespace-nowrap shrink-0 px-3 py-1.5 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 text-[11px] font-bold"
-              >
-                لوگو، مهر و تنظیمات پیشرفته برند
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs">
-              <div className="md:col-span-5">
-                <label className="block font-bold text-stone-700 dark:text-stone-300 mb-1.5">
-                  نام رسمی فروشگاه
-                </label>
-                <input
-                  type="text"
-                  value={settings.storeName ?? settings.workshopName}
-                  onChange={(e) => handleSettingChange('storeName', e.target.value)}
-                  placeholder="مثال: فروشگاه و کارگاه رُستار"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700 font-bold text-stone-900 dark:text-stone-100"
-                />
-              </div>
-
-              <div className="md:col-span-4">
-                <label className="block font-bold text-stone-700 dark:text-stone-300 mb-1.5">
-                  شعار زیرعنوان هدر (Tagline)
-                </label>
-                <input
-                  type="text"
-                  value={settings.appTagline || ''}
-                  onChange={(e) => handleSettingChange('appTagline', e.target.value)}
-                  placeholder="سامانه جامع فروشگاه و کارگاه زیست‌فناوری"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-300 dark:border-stone-700"
-                />
-              </div>
-
-              <div className="md:col-span-3">
                 <button
                   type="button"
-                  disabled={isSavingStoreNameQuick}
-                  onClick={handleQuickSaveStoreName}
-                  className="w-full px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                  onClick={() => {
+                    setOrderFilterStatus('all');
+                    setAdminTab('orders');
+                    setOpenNavGroups({ sales_group: true });
+                  }}
+                  className="shrink-0 whitespace-nowrap text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-300 inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <Save className="w-4 h-4 shrink-0" />
-                  <span>{isSavingStoreNameQuick ? 'در حال ذخیره...' : 'ذخیره و اعمال سراسری'}</span>
+                  <span>همه سفارش‌ها</span>
+                  <ArrowUpLeft className="w-3.5 h-3.5" />
                 </button>
               </div>
-            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
-              {[
-                { label: 'بخش محصولات و سبد خرید', value: activeStoreName },
-                { label: 'ویجت هواشناسی کشاورزی', value: activeStoreName },
-                { label: 'باشگاه مشتریان و گالری', value: activeStoreName },
-                { label: 'دانشنامه، مقالات و نکات طلایی', value: activeStoreName },
-              ].map((target) => (
-                <div
-                  key={target.label}
-                  className="p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700/80"
-                >
-                  <div className="text-[10px] text-stone-500 dark:text-stone-400">{target.label}</div>
-                  <div className="font-bold text-stone-800 dark:text-stone-200 truncate mt-0.5">
-                    {target.value}
+              {(pendingQuestionsCount > 0 || pendingReviewsCount > 0) && (
+                <div className="px-4 sm:px-5 py-2.5 bg-stone-50 dark:bg-stone-800/40 border-b border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="text-stone-700 dark:text-stone-300 font-semibold tabular-nums">
+                    کارهای فوری محتوا: {pendingQuestionsCount > 0 ? `${toFa(pendingQuestionsCount)} سوال بی‌پاسخ` : ''}
+                    {pendingQuestionsCount > 0 && pendingReviewsCount > 0 ? ' · ' : ''}
+                    {pendingReviewsCount > 0 ? `${toFa(pendingReviewsCount)} نظر در انتظار تأیید` : ''}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    {pendingQuestionsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('smart_bot');
+                          setOpenNavGroups({ content_group: true });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        پاسخ به سوالات
+                      </button>
+                    )}
+                    {pendingReviewsCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAdminTab('loyalty');
+                          setOpenNavGroups({ sales_group: true });
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        بررسی نظرات
+                      </button>
+                    )}
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Pending Operational Actions Banner */}
-          {(pendingQuestionsCount > 0 || pendingOrdersCount > 0) && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {pendingQuestionsCount > 0 && (
-                <div className="p-4 rounded-2xl bg-sky-50/80 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="text-xs font-extrabold text-sky-950 dark:text-sky-200">
-                      {pendingQuestionsCount.toLocaleString('fa-IR')} سوال جدید از مشتریان در انتظار پاسخ مدیر
-                    </div>
-                    <p className="text-[11px] text-sky-800 dark:text-sky-300 mt-0.5">
-                      با ثبت پاسخ در بخش پاسخگویی، پرسش و پاسخ در نکات طلایی نمایش داده می‌شود.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setAdminTab('smart_bot')}
-                    className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-xl bg-sky-700 hover:bg-sky-600 text-white text-xs font-bold"
-                  >
-                    ثبت پاسخ
-                  </button>
                 </div>
               )}
 
-              {pendingOrdersCount > 0 && (
-                <div className="p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between gap-3">
+              {urgentRecentOrders.length === 0 ? (
+                <div className="flex-1 flex flex-col items-center justify-center py-12 px-4 text-center space-y-2">
+                  <ShoppingCart className="w-8 h-8 text-stone-300 dark:text-stone-700" />
+                  <div className="text-xs font-bold text-stone-600 dark:text-stone-400">
+                    هنوز سفارشی ثبت نشده است.
+                  </div>
+                  <p className="text-[11px] text-stone-500 dark:text-stone-500">
+                    به‌محض ثبت سفارش توسط مشتریان، فهرست پیگیری فوری این‌جا نمایش داده می‌شود.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-stone-100 dark:divide-stone-800/80 flex-1">
+                  {urgentRecentOrders.map((order) => {
+                    const badge = getStatusBadge(order.status);
+                    return (
+                      <div
+                        key={order.orderNumber}
+                        className="px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-stone-50/80 dark:hover:bg-stone-800/40 transition-colors"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-extrabold text-stone-900 dark:text-stone-100">
+                              {order.customerName}
+                            </span>
+                            <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400 tabular-nums">
+                              #{toFa(order.orderNumber)}
+                            </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${badge.color}`}
+                            >
+                              {badge.label}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-stone-500 dark:text-stone-400 flex items-center gap-1.5 flex-wrap tabular-nums">
+                            <span>{order.city}</span>
+                            <span>·</span>
+                            <span>{toFa(order.orderDate)}</span>
+                            <span>·</span>
+                            <span className="font-bold text-stone-700 dark:text-stone-300">
+                              {formatPriceFa(order.finalPayableToman, 'تومان')}
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedOrder(order);
+                            setAdminTab('orders');
+                            setOpenNavGroups({ sales_group: true });
+                          }}
+                          className={`self-start sm:self-center shrink-0 whitespace-nowrap px-3 py-1.5 rounded-xl text-[11px] font-bold transition-colors cursor-pointer ${
+                            order.status === 'registered'
+                              ? 'bg-emerald-700 hover:bg-emerald-600 text-white'
+                              : 'bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-200'
+                          }`}
+                        >
+                          {order.status === 'registered' ? 'بررسی و اقدام' : 'مشاهده فاکتور'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+
+            {/* Left Column (~33%): Live Production Line Status */}
+            <section className="xl:col-span-4 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-4 sm:p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 border-b border-stone-100 dark:border-stone-800 pb-3">
                   <div>
-                    <div className="text-xs font-extrabold text-amber-950 dark:text-amber-200">
-                      {pendingOrdersCount.toLocaleString('fa-IR')} سفارش در انتظار تایید و صدور پیش‌فاکتور
+                    <h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">
+                      وضعیت زنده خط تولید
+                    </h2>
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                      بچ فعال: {toFa(config.batchCode || 'ثبت‌نشده')}
                     </div>
-                    <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
-                      سفارش‌ها را بررسی، قیمت‌گذاری و برای بارگیری تایید کنید.
-                    </p>
+                  </div>
+                  <span className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    <Factory className="w-4 h-4" />
+                  </span>
+                </div>
+
+                {/* Station Masoud */}
+                <div className="space-y-2.5 pb-4 border-b border-stone-100 dark:border-stone-800">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+                        <Flame className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <span>
+                          ایستگاه {signatories.precompostSupervisor.split(' ')[0]} (دپو ۵۵°)
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                        {toFa(productionLiveSummary.masoudDone)} از {toFa(productionLiveSummary.masoudTotal)} شاخص کنترل کیفی تکمیل
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                        checklist.isApproved
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                          : 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                      }`}
+                    >
+                      {checklist.isApproved ? 'تأیید شده' : 'در حال پایش'}
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-amber-500 transition-all"
+                      style={{ width: `${productionLiveSummary.masoudPercent}%` }}
+                    />
                   </div>
                   <button
                     type="button"
                     onClick={() => {
-                      setOrderFilterStatus('registered');
-                      setAdminTab('orders');
+                      setProdStation('masoud');
+                      setAdminTab('production');
+                      setOpenNavGroups({ production_group: true });
                     }}
-                    className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold"
+                    className="w-full py-2 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-100 text-[11px] font-bold flex items-center justify-between transition-colors cursor-pointer"
                   >
-                    مشاهده سفارشات
+                    <span>ورود به ایستگاه {signatories.precompostSupervisor.split(' ')[0]}</span>
+                    <ArrowUpLeft className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              )}
-            </div>
-          )}
 
-          {/* Corporate Department Directory Grid ("منوی کلی بخش‌ها") */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">
-                فهرست کامل بخش‌ها و واحدهای سازمانی
-              </h2>
-              <span className="text-[11px] text-stone-500 dark:text-stone-400">
-                دسترسی سریع به تمام بخش‌های پنل مدیریت
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {adminDepartmentGroups.map((group) => (
-                <div
-                  key={group.id}
-                  className="bg-white dark:bg-stone-900 rounded-2xl p-4 border border-stone-200 dark:border-stone-800 flex flex-col justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-100 dark:border-stone-800">
-                      <div className="flex items-center gap-2 font-extrabold text-xs text-stone-900 dark:text-stone-100">
-                        <span className="w-7 h-7 rounded-lg bg-stone-100 dark:bg-stone-800 flex items-center justify-center text-emerald-800 dark:text-emerald-400">
-                          {group.icon}
+                {/* Station Mohammad */}
+                <div className="space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-stone-900 dark:text-stone-100 flex items-center gap-1.5">
+                        <FlaskConical className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>
+                          ایستگاه {signatories.bedSupervisor.split(' ')[0]} (بستر کرم)
                         </span>
-                        <span>{group.label}</span>
                       </div>
-                      {group.badge && (
-                        <span className="text-[11px] font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
-                          {group.badge}
-                        </span>
-                      )}
+                      <div className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5 tabular-nums">
+                        {toFa(productionLiveSummary.mohammadDone)} از {toFa(productionLiveSummary.mohammadTotal)} دوره تغذیه انجام شده
+                      </div>
                     </div>
-                    <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-2 mb-2.5">
-                      {group.shortDesc}
-                    </p>
-                    <div className="space-y-1">
-                      {group.items.map((leaf) => (
-                        <button
-                          key={leaf.key}
-                          type="button"
-                          onClick={() => navigateToMenuEntry(leaf, group.id)}
-                          className="w-full text-right px-2.5 py-2 rounded-xl hover:bg-stone-100 dark:hover:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-200 flex items-center justify-between gap-2 transition-colors"
-                        >
-                          <span className="flex items-center gap-2 min-w-0 truncate">
-                            <span className="text-stone-500 dark:text-stone-400">{leaf.icon}</span>
-                            <span className="truncate">{leaf.label}</span>
-                          </span>
-                          {leaf.badge && (
-                            <span className="text-[10px] font-mono tabular-nums text-stone-500 dark:text-stone-400 shrink-0">
-                              {leaf.badge}
-                            </span>
-                          )}
-                        </button>
-                      ))}
+                    <span className="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-lg border bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 tabular-nums">
+                      {toFa(productionLiveSummary.mohammadPercent)}٪
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-stone-100 dark:bg-stone-800 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-emerald-600 transition-all"
+                      style={{ width: `${productionLiveSummary.mohammadPercent}%` }}
+                    />
+                  </div>
+                  {productionLiveSummary.nextCycle && (
+                    <div className="text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                      دوره بعدی: نوبت {toFa(productionLiveSummary.nextCycle.cycleNumber)} · روز {toFa(productionLiveSummary.nextCycle.targetDay)} · {toFa(productionLiveSummary.nextCycle.feedKg)} کیلوگرم
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setProdStation('mohammad');
+                      setAdminTab('production');
+                      setOpenNavGroups({ production_group: true });
+                    }}
+                    className="w-full py-2 px-3 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-800 dark:text-stone-100 text-[11px] font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span>ورود به ایستگاه {signatories.bedSupervisor.split(' ')[0]}</span>
+                    <ArrowUpLeft className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-stone-100 dark:border-stone-800 flex items-center justify-between text-[11px] text-stone-500 dark:text-stone-400 tabular-nums">
+                <span>زمان دستگاه</span>
+                <span>{toFa(deviceClock.timeWithSecStr)} · {toFa(deviceClock.weekdayDateStr)}</span>
+              </div>
+            </section>
+          </div>
+
+          {/* Row 3: Compact Horizontal Quick-Access Tools Bar */}
+          <div className="bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 p-3 sm:p-4">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <h2 className="text-xs font-extrabold text-stone-700 dark:text-stone-300">
+                دسترسی سریع به ابزارهای پرکاربرد
+              </h2>
+            </div>
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {[
+                {
+                  key: 'quick_calc',
+                  title: 'ماشین‌حساب بچ',
+                  subtitle: 'فرمولاسیون و ظرفیت',
+                  icon: <Calculator className="w-4 h-4 shrink-0" />,
+                  onClick: () => {
+                    setProdStation('calculator');
+                    setAdminTab('production');
+                    setOpenNavGroups({ production_group: true });
+                  },
+                },
+                {
+                  key: 'quick_inventory',
+                  title: 'کنترل موجودی',
+                  subtitle: 'موجودی انبار و هشدارها',
+                  icon: <Boxes className="w-4 h-4 shrink-0" />,
+                  onClick: () => {
+                    setAdminTab('inventory');
+                    setOpenNavGroups({ store_group: true });
+                  },
+                },
+                {
+                  key: 'quick_instagram',
+                  title: 'استودیو اینستاگرام',
+                  subtitle: 'تولید محتوای شبکه‌ها',
+                  icon: <Instagram className="w-4 h-4 shrink-0" />,
+                  onClick: () => {
+                    setTelegramSubTab('social_studio');
+                    setAdminTab('telegram');
+                    setOpenNavGroups({ system_group: true });
+                  },
+                },
+                {
+                  key: 'quick_analytics',
+                  title: 'گزارش فروش',
+                  subtitle: 'تحلیل درآمد و اقلام',
+                  icon: <BarChart3 className="w-4 h-4 shrink-0" />,
+                  onClick: () => {
+                    setAdminTab('analytics');
+                    setOpenNavGroups({ sales_group: true });
+                  },
+                },
+              ].map((tool) => (
+                <button
+                  key={tool.key}
+                  type="button"
+                  onClick={tool.onClick}
+                  className="text-right px-3 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 border border-stone-200 dark:border-stone-700/80 hover:border-emerald-400 dark:hover:border-emerald-700 transition-colors flex items-center gap-2.5 cursor-pointer"
+                >
+                  <span className="w-8 h-8 rounded-lg bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                    {tool.icon}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+                      {tool.title}
+                    </div>
+                    <div className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                      {tool.subtitle}
                     </div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -6086,8 +6645,84 @@ export function AdminStoreManager({
               <h3 className="text-xs font-bold text-emerald-800 dark:text-emerald-400 flex items-center gap-1.5">
                 <span>🎨</span>
                 <span>۱. هویت بصری، عنوان و لوگوی برنامه (بخش انتشار / Publish)</span>
-                <FieldHelpTooltip text="تنظیمات هویت بصری شامل لوگوی اصلی، مهر پیش‌فاکتور، نشان اعتبار و مشخصات آیکون برنامه نصب‌شده (PWA) است و به‌صورت زنده در کل سامانه اعمال می‌شود." />
+                <FieldHelpTooltip text="تنظیمات هویت بصری شامل نام فروشگاه، شعار هدر، لوگوی اصلی، مهر پیش‌فاکتور، نشان اعتبار و مشخصات آیکون برنامه نصب‌شده (PWA) است و به‌صورت زنده در کل سامانه اعمال می‌شود." />
               </h3>
+
+              {/* Global Store Name Control Panel (Moved from Overview to Branding Tab) */}
+              <div className="bg-stone-50/70 dark:bg-stone-800/40 rounded-2xl p-4 sm:p-5 border border-stone-200 dark:border-stone-700 space-y-4">
+                <div className="flex items-center gap-2.5 border-b border-stone-200/80 dark:border-stone-700 pb-3">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 flex items-center justify-center shrink-0">
+                    <Store className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-extrabold text-stone-900 dark:text-stone-100">
+                      نام فروشگاه (تنظیم سراسری در کل بخش‌های برنامه)
+                    </h4>
+                    <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
+                      با تغییر نام فروشگاه در این بخش، عنوان فروشگاه هم‌زمان در محصولات، هواشناسی، باشگاه گالری، دانشنامه و مقالات به‌روزرسانی می‌شود.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end text-xs">
+                  <div className="md:col-span-5">
+                    <label className="block font-bold text-stone-700 dark:text-stone-300 mb-1.5">
+                      نام رسمی فروشگاه
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.storeName ?? settings.workshopName}
+                      onChange={(e) => handleSettingChange('storeName', e.target.value)}
+                      placeholder="مثال: فروشگاه و کارگاه رُستار"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 font-bold text-stone-900 dark:text-stone-100"
+                    />
+                  </div>
+
+                  <div className="md:col-span-4">
+                    <label className="block font-bold text-stone-700 dark:text-stone-300 mb-1.5">
+                      شعار زیرعنوان هدر (Tagline)
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.appTagline || ''}
+                      onChange={(e) => handleSettingChange('appTagline', e.target.value)}
+                      placeholder="بیش از ۱۵ سال تجربه"
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-300 dark:border-stone-700 text-stone-900 dark:text-stone-100"
+                    />
+                  </div>
+
+                  <div className="md:col-span-3">
+                    <button
+                      type="button"
+                      disabled={isSavingStoreNameQuick}
+                      onClick={handleQuickSaveStoreName}
+                      className="w-full px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 disabled:opacity-60 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Save className="w-4 h-4 shrink-0" />
+                      <span>{isSavingStoreNameQuick ? 'در حال ذخیره...' : 'ذخیره و اعمال سراسری'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
+                  {[
+                    { label: 'بخش محصولات و سبد خرید', value: activeStoreName },
+                    { label: 'ویجت هواشناسی کشاورزی', value: activeStoreName },
+                    { label: 'باشگاه مشتریان و گالری', value: activeStoreName },
+                    { label: 'دانشنامه، مقالات و نکات طلایی', value: activeStoreName },
+                  ].map((target) => (
+                    <div
+                      key={target.label}
+                      className="p-2.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700/80"
+                    >
+                      <div className="text-[10px] text-stone-500 dark:text-stone-400">{target.label}</div>
+                      <div className="font-bold text-stone-800 dark:text-stone-200 truncate mt-0.5">
+                        {target.value}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <div className="p-4 rounded-2xl bg-stone-50 dark:bg-stone-800/50 border border-stone-200 dark:border-stone-700 flex flex-col sm:flex-row items-center gap-4">
                 <img

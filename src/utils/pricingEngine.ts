@@ -45,6 +45,108 @@ export function getTierDiscountPercent(
   return Math.round(((base - price) / base) * 1000) / 10;
 }
 
+function toAsciiDigitsLocal(raw: string): string {
+  return String(raw || '')
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+/**
+ * Returns the true pricing unit count for a package.
+ * For liquid products (e.g., Vermi-Tea sold per liter), divides by volume in liters
+ * (explicit `volumeLiters` or parsed from `weightOrVolume`/`title`/`id`) instead of
+ * shipping weight (`nominalWeightKg`), preventing incorrect per-liter prices like
+ * 160,000 / 4.5 = 35,556 instead of 160,000 / 4 = 40,000.
+ */
+export function getPackagePricingDivisor(
+  product?: Partial<Pick<StoreProduct, 'category' | 'baseUnitLabel'>> | null,
+  pkg?: Partial<PackageOption> | null
+): number {
+  if (!pkg) return 0;
+  const isLiquid =
+    product?.category === 'liquid' ||
+    /لیتر/.test(String(product?.baseUnitLabel || '')) ||
+    /لیتر|liter/i.test(String(pkg.weightOrVolume || ''));
+
+  if (isLiquid) {
+    if (typeof pkg.volumeLiters === 'number' && pkg.volumeLiters > 0) {
+      return pkg.volumeLiters;
+    }
+    const textSources = [pkg.weightOrVolume, pkg.title, pkg.id].filter(Boolean).join(' ');
+    const normalized = toAsciiDigitsLocal(textSources);
+    const literMatch = normalized.match(/(\d+(?:\.\d+)?)\s*(?:لیتر|liter|litre|ltr|\bl\b)/i);
+    if (literMatch) {
+      const parsed = parseFloat(literMatch[1]);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+  }
+  return pkg.nominalWeightKg && pkg.nominalWeightKg > 0 ? pkg.nominalWeightKg : 0;
+}
+
+/**
+ * Single source of truth for whether a product can actually be purchased right now.
+ * Prevents mismatches where `prod.inStock` is true while all fixed packages are marked `isOutOfStock`.
+ */
+export function isProductAvailableForSale(product?: Partial<StoreProduct> | null): boolean {
+  if (!product || product.isDisabled) return false;
+  if (!product.inStock || (product.stockQuantity ?? 0) <= 0) return false;
+  const unitCfg = product.unitPricingConfig;
+  const allowsCustomUnit = Boolean(unitCfg?.enabled && unitCfg.pricingMode !== 'fixed_packages');
+  if (allowsCustomUnit) return true;
+  const pkgs = product.packagingOptions || [];
+  if (pkgs.length > 0 && pkgs.every((p) => Boolean(p.isOutOfStock))) {
+    return false;
+  }
+  return true;
+}
+
+export function formatShortTomanLabel(amount: number): string {
+  const n = Math.max(0, Math.round(Number(amount) || 0));
+  if (n >= 1_000_000 && n % 1_000_000 === 0) {
+    return `${(n / 1_000_000).toLocaleString('fa-IR')} میلیون تومان`;
+  }
+  if (n >= 1_000_000) {
+    const mil = Math.round((n / 1_000_000) * 10) / 10;
+    return `${mil.toLocaleString('fa-IR')} میلیون تومان`;
+  }
+  if (n >= 1000 && n % 1000 === 0) {
+    return `${(n / 1000).toLocaleString('fa-IR')} هزار تومان`;
+  }
+  return `${n.toLocaleString('fa-IR')} تومان`;
+}
+
+/**
+ * Ensures coupon description never contradicts the live `minOrderToman` threshold.
+ */
+export function getConsistentCouponDescription(coupon: {
+  description?: string;
+  discountType?: 'percent' | 'fixed' | 'fixed_toman';
+  discountValue?: number;
+  minOrderToman?: number;
+  firstOrderOnly?: boolean;
+}): string {
+  const raw = String(coupon.description || '').trim();
+  const minToman = Number(coupon.minOrderToman || 0);
+  if (minToman > 0) {
+    const minLabel = formatShortTomanLabel(minToman);
+    if (!raw) {
+      const discText =
+        coupon.discountType === 'percent'
+          ? `${Number(coupon.discountValue || 0).toLocaleString('fa-IR')}٪ تخفیف`
+          : `${formatShortTomanLabel(coupon.discountValue || 0)} تخفیف`;
+      return `${discText}${coupon.firstOrderOnly ? ' برای اولین سفارش' : ''} بالای ${minLabel}`;
+    }
+    // Replace any mismatched "بالای X میلیون/هزار تومان" phrase with the actual minOrderToman
+    if (/بالای\s+[۰-۹0-9.,]+\s*(?:میلیون|هزار)?\s*تومان/i.test(raw)) {
+      return raw.replace(/بالای\s+[۰-۹0-9.,]+\s*(?:میلیون|هزار)?\s*تومان/i, `بالای ${minLabel}`);
+    }
+    if (/حداقل\s+[۰-۹0-9.,]+\s*(?:میلیون|هزار)?\s*تومان/i.test(raw)) {
+      return raw.replace(/حداقل\s+[۰-۹0-9.,]+\s*(?:میلیون|هزار)?\s*تومان/i, `حداقل ${minLabel}`);
+    }
+  }
+  return raw;
+}
+
 export function createDefaultUnitPricingConfig(product?: Partial<StoreProduct>): UnitPricingConfig {
   const unitLabel =
     product?.baseUnitLabel ||

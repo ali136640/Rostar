@@ -640,10 +640,10 @@ function sanitizeSettingsUrls(settings: Record<string, any>): Record<string, any
   if (typeof next.telegramBotUsername === 'string' && next.telegramBotUsername.replace(/^@+/, '').trim().toLowerCase() === 'fertilierstorebot') {
     next.telegramBotUsername = 'rostarbot';
   }
-  if (typeof next.instagramUsername === 'string' && next.instagramUsername.replace(/^@+/, '').trim().toLowerCase() === 'fertilier.store') {
+  if (typeof next.instagramUsername === 'string' && /^fertilier\.?store$/i.test(next.instagramUsername.replace(/^@+/, '').trim())) {
     next.instagramUsername = 'rostar.store';
   }
-  if (typeof next.instagramUrl === 'string' && /instagram\.com\/fertilier\.store\/?$/i.test(next.instagramUrl.trim())) {
+  if (typeof next.instagramUrl === 'string' && /instagram\.com\/fertilier\.?store\/?$/i.test(next.instagramUrl.trim())) {
     next.instagramUrl = 'https://www.instagram.com/rostar.store/';
   }
 

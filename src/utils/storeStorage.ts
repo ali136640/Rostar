@@ -17,6 +17,7 @@ import {
   WorkshopConsultantItem,
 } from '../types/storefront';
 import { formatWorkingHoursFa } from './formatFa';
+import { getPackagePricingDivisor } from './pricingEngine';
 import { notifyServerTelegramOrderStatus } from './telegramWebApp';
 import {
   loadWorkshopData,
@@ -1611,13 +1612,13 @@ export function sanitizeStoreSettings(input: WorkshopStoreSettings): WorkshopSto
       const cleaned = String(input.instagramUsername || DEFAULT_STORE_SETTINGS.instagramUsername || 'rostar.store')
         .trim()
         .replace(/^@+/, '');
-      return cleaned.toLowerCase() === 'fertilier.store' ? 'rostar.store' : cleaned;
+      return /^fertilier\.?store$/i.test(cleaned) ? 'rostar.store' : cleaned;
     })(),
     workshopAddress: applyDynamicStoreBrand(rawWorkshopAddress, effectiveBrandName),
     workingHours: formatWorkingHoursFa(input.workingHours || DEFAULT_STORE_SETTINGS.workingHours),
     instagramUrl: (() => {
       const normalizedIgUrl = normalizeBaseUrl(input.instagramUrl) || DEFAULT_STORE_SETTINGS.instagramUrl || '';
-      return /instagram\.com\/fertilier\.store\/?$/i.test(normalizedIgUrl)
+      return /instagram\.com\/fertilier\.?store\/?$/i.test(normalizedIgUrl)
         ? 'https://www.instagram.com/rostar.store/'
         : normalizedIgUrl;
     })(),
@@ -3233,10 +3234,11 @@ export function resolveProductBaseUnitPrice(product: StoreProduct): number {
     return product.baseUnitPriceToman;
   }
   const refPkg =
-    product.packagingOptions.find((p) => p.isPopular && p.nominalWeightKg > 0) ||
-    product.packagingOptions.find((p) => p.nominalWeightKg > 0);
-  if (refPkg && refPkg.nominalWeightKg > 0 && refPkg.priceToman > 0) {
-    return Math.round(refPkg.priceToman / refPkg.nominalWeightKg);
+    product.packagingOptions.find((p) => p.isPopular && getPackagePricingDivisor(product, p) > 0) ||
+    product.packagingOptions.find((p) => getPackagePricingDivisor(product, p) > 0);
+  const divisor = getPackagePricingDivisor(product, refPkg);
+  if (refPkg && divisor > 0 && refPkg.priceToman > 0) {
+    return Math.round(refPkg.priceToman / divisor);
   }
   return 0;
 }

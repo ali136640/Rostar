@@ -15,7 +15,65 @@ import {
 import type { PackageOption, StoreProduct } from '../types/storefront';
 import { getProductImageAlt, getProductImageSrc } from '../data/productDefaultImages';
 import { resolveProductBaseUnitPrice } from '../utils/storeStorage';
-import { buildCustomWeightPackageOption, normalizeUnitPricingConfig } from '../utils/pricingEngine';
+import {
+  buildCustomWeightPackageOption,
+  getPackagePricingDivisor,
+  isProductAvailableForSale,
+  normalizeUnitPricingConfig,
+} from '../utils/pricingEngine';
+
+function canonicalizeSpecLabel(rawLabel: string): { key: string; displayLabel: string } {
+  const cleaned = String(rawLabel || '').trim().replace(/\s+/g, ' ');
+  if (/رطوبت/i.test(cleaned)) {
+    return { key: 'moisture', displayLabel: 'رطوبت' };
+  }
+  if (/اسیدیته|\bpH\b/i.test(cleaned)) {
+    return { key: 'ph', displayLabel: 'میزان اسیدیته (pH)' };
+  }
+  if (/هدایت\s*الکتریکی|\bEC\b/i.test(cleaned)) {
+    return { key: 'ec', displayLabel: 'هدایت الکتریکی (EC)' };
+  }
+  if (/کربن\s*به\s*ازت|C\/N/i.test(cleaned)) {
+    return { key: 'cn', displayLabel: 'نسبت کربن به ازت (C/N)' };
+  }
+  const key = cleaned
+    .replace(/\([^)]*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+  return { key: key || cleaned.toLowerCase(), displayLabel: cleaned };
+}
+
+function renderSpecValueRtlSafe(val: string): React.ReactNode {
+  if (!val || val === '—') {
+    return <span className="text-stone-400 dark:text-stone-600">—</span>;
+  }
+  const trimmed = val.trim();
+  // Pure math/range/unit expression (e.g. "> ۴۰٪", "> ۶.۵٪", "۱.۸ dS/m", "160-180 meq/100g")
+  if (/^[<>≤≥=۰-۹0-9.,٪%\s/\-–a-zA-Z]+$/.test(trimmed)) {
+    return (
+      <bdi dir="ltr" className="inline-block whitespace-nowrap">
+        {trimmed}
+      </bdi>
+    );
+  }
+  // Mixed Persian sentence containing comparator expressions like "(> ۸۵٪)" or "< ۱.۸ dS/m"
+  const parts = trimmed.split(/([<>≤≥]=?\s*[۰-۹0-9.,]+(?:\s*[٪%])?(?:\s*[a-zA-Z/]+)?)/g);
+  if (parts.length <= 1) return trimmed;
+  return (
+    <>
+      {parts.map((part, i) =>
+        /^[<>≤≥]=?\s*[۰-۹0-9]/.test(part) ? (
+          <bdi key={i} dir="ltr" className="inline-block whitespace-nowrap">
+            {part}
+          </bdi>
+        ) : (
+          <React.Fragment key={i}>{part}</React.Fragment>
+        )
+      )}
+    </>
+  );
+}
 
 interface CatalogComparisonSectionProps {
   products: StoreProduct[];
@@ -64,11 +122,12 @@ function summarizeProductPricing(
 
   const getPkgDiscountPct = (pkg: PackageOption) => {
     if (pkg.discountPercent && pkg.discountPercent > 0) return pkg.discountPercent;
+    const divisor = getPackagePricingDivisor(prod, pkg);
     const ref =
       pkg.originalPriceToman && pkg.originalPriceToman > pkg.priceToman
         ? pkg.originalPriceToman
-        : baseUnitPrice > 0 && pkg.nominalWeightKg > 0
-        ? Math.round(baseUnitPrice * pkg.nominalWeightKg)
+        : baseUnitPrice > 0 && divisor > 0
+        ? Math.round(baseUnitPrice * divisor)
         : 0;
     if (ref > pkg.priceToman && ref > 0) {
       return Math.round(((ref - pkg.priceToman) / ref) * 1000) / 10;
@@ -83,8 +142,8 @@ function summarizeProductPricing(
   for (const pkg of pkgsToInspect) {
     const disc = getPkgDiscountPct(pkg);
     if (disc > maxDiscountPct) maxDiscountPct = disc;
-    const unitRate =
-      pkg.nominalWeightKg > 0 ? Math.round(pkg.priceToman / pkg.nominalWeightKg) : pkg.priceToman;
+    const divisor = getPackagePricingDivisor(prod, pkg);
+    const unitRate = divisor > 0 ? Math.round(pkg.priceToman / divisor) : pkg.priceToman;
     if (!bestPkg || (unitRate > 0 && (bestPkgUnitRate === 0 || unitRate < bestPkgUnitRate))) {
       bestPkg = pkg;
       bestPkgUnitRate = unitRate;
@@ -105,19 +164,19 @@ function summarizeProductPricing(
 
   let selectedPkgTitle = selectedPkg ? selectedPkg.title || selectedPkg.weightOrVolume : 'خرید مقداری دلخواه';
   let selectedPkgPrice = selectedPkg ? selectedPkg.priceToman : 0;
+  const selectedDivisor = getPackagePricingDivisor(prod, selectedPkg);
   let selectedPkgUnitRate =
-    selectedPkg && selectedPkg.nominalWeightKg > 0
-      ? Math.round(selectedPkg.priceToman / selectedPkg.nominalWeightKg)
+    selectedPkg && selectedDivisor > 0
+      ? Math.round(selectedPkg.priceToman / selectedDivisor)
       : 0;
 
   if (!selectedPkg && unitCfg) {
     const { packageOption } = buildCustomWeightPackageOption(prod, unitCfg.minQuantity);
     selectedPkgTitle = `${unitCfg.minQuantity.toLocaleString('fa-IR')} ${unitCfg.unitLabel} (حداقل سفارش)`;
     selectedPkgPrice = packageOption.priceToman;
+    const customDivisor = getPackagePricingDivisor(prod, packageOption);
     selectedPkgUnitRate =
-      packageOption.nominalWeightKg > 0
-        ? Math.round(packageOption.priceToman / packageOption.nominalWeightKg)
-        : 0;
+      customDivisor > 0 ? Math.round(packageOption.priceToman / customDivisor) : 0;
   }
 
   const effectiveBaseRate =
@@ -222,24 +281,29 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
       };
     }, [comparedProducts, pricingMap]);
 
-    // Collect union of technical spec labels across compared products
+    // Collect deduplicated union of technical spec labels across compared products
     const specRows = useMemo(() => {
-      const labels: string[] = [];
-      const seen = new Set<string>();
+      const orderedKeys: string[] = [];
+      const labelByKey = new Map<string, string>();
       comparedProducts.forEach((prod) => {
         (prod.specs || []).forEach((sp) => {
           const cleanLabel = sp.label?.trim();
-          if (cleanLabel && !seen.has(cleanLabel)) {
-            seen.add(cleanLabel);
-            labels.push(cleanLabel);
+          if (!cleanLabel) return;
+          const { key, displayLabel } = canonicalizeSpecLabel(cleanLabel);
+          if (!labelByKey.has(key)) {
+            labelByKey.set(key, displayLabel);
+            orderedKeys.push(key);
           }
         });
       });
 
-      return labels
-        .map((label) => {
+      return orderedKeys
+        .map((key) => {
+          const label = labelByKey.get(key) || key;
           const values = comparedProducts.map((prod) => {
-            const match = (prod.specs || []).find((s) => s.label?.trim() === label);
+            const match = (prod.specs || []).find(
+              (s) => canonicalizeSpecLabel(s.label?.trim() || '').key === key
+            );
             return match?.value?.trim() || '—';
           });
           const distinctValues = new Set(values);
@@ -668,29 +732,35 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
                 >
                   وضعیت انبار و ارسال
                 </th>
-                {comparedProducts.map((prod) => (
-                  <td
-                    key={prod.id}
-                    className="p-3 border-l last:border-l-0 border-stone-100 dark:border-stone-800 space-y-0.5"
-                  >
-                    <div
-                      className={`font-bold tabular-nums ${
-                        prod.inStock && prod.stockQuantity > 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                      }`}
+                {comparedProducts.map((prod) => {
+                  const summary = pricingMap.get(prod.id)!;
+                  const isAvailable =
+                    isProductAvailableForSale(prod) &&
+                    (!summary.selectedPkg || !summary.selectedPkg.isOutOfStock);
+                  return (
+                    <td
+                      key={prod.id}
+                      className="p-3 border-l last:border-l-0 border-stone-100 dark:border-stone-800 space-y-0.5"
                     >
-                      {prod.inStock && prod.stockQuantity > 0
-                        ? showStockCount
-                          ? `موجود (${prod.stockQuantity.toLocaleString('fa-IR')} ${prod.stockUnit})`
-                          : 'موجود در انبار'
-                        : 'ناموجود'}
-                    </div>
-                    <div className="text-[10px] text-stone-500 dark:text-stone-400">
-                      ارسال: {prod.deliveryTimeDays || '۱ تا ۳ روز کاری'}
-                    </div>
-                  </td>
-                ))}
+                      <div
+                        className={`font-bold tabular-nums ${
+                          isAvailable
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-600 dark:text-rose-400'
+                        }`}
+                      >
+                        {isAvailable
+                          ? showStockCount
+                            ? `موجود (${prod.stockQuantity.toLocaleString('fa-IR')} ${prod.stockUnit})`
+                            : 'موجود در انبار'
+                          : 'ناموجود'}
+                      </div>
+                      <div className="text-[10px] text-stone-500 dark:text-stone-400">
+                        ارسال: {prod.deliveryTimeDays || '۱ تا ۳ روز کاری'}
+                      </div>
+                    </td>
+                  );
+                })}
               </tr>
 
               {/* Row 5: Standard & Rating */}
@@ -759,11 +829,7 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
                         key={`${row.label}-${comparedProducts[colIdx].id}`}
                         className="p-3 border-l last:border-l-0 border-stone-100 dark:border-stone-800 font-mono tabular-nums text-stone-800 dark:text-stone-200"
                       >
-                        {val === '—' ? (
-                          <span className="text-stone-400 dark:text-stone-600">—</span>
-                        ) : (
-                          val
-                        )}
+                        {renderSpecValueRtlSafe(val)}
                       </td>
                     ))}
                   </tr>
@@ -799,8 +865,7 @@ export const CatalogComparisonSection = forwardRef<HTMLElement, CatalogCompariso
                 {comparedProducts.map((prod) => {
                   const summary = pricingMap.get(prod.id)!;
                   const canBuy =
-                    prod.inStock &&
-                    prod.stockQuantity > 0 &&
+                    isProductAvailableForSale(prod) &&
                     (!summary.selectedPkg || !summary.selectedPkg.isOutOfStock);
 
                   const handleQuickBuy = () => {

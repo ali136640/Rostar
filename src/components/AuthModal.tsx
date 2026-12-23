@@ -404,8 +404,8 @@ export function AuthModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-900/75 backdrop-blur-md animate-fade-in text-right" dir="rtl">
-      <div className="bg-white dark:bg-stone-900 rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-200 dark:border-stone-800 transition-all">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-stone-950/95 backdrop-blur-2xl animate-fade-in text-right" dir="rtl">
+      <div className="bg-white dark:bg-stone-900 rounded-3xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-200 dark:border-stone-700/80 transition-all">
         {/* Header */}
         <div className="bg-gradient-to-r from-emerald-900 via-stone-900 to-emerald-950 p-6 text-white relative">
           <button

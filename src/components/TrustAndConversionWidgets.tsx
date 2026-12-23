@@ -40,6 +40,7 @@ import { resolveCoords } from '../data/iranCityCoords';
 import { evaluateSmartShipping } from '../utils/shippingEngine';
 import { applyImageFallback } from '../utils/apiBase';
 import { AdminSectionEditButton, type AdminEditTargetContext } from './admin/AdminSectionEditButton';
+import { LocationTileMap } from './LocationTileMap';
 
 // -----------------------------------------------------------------------------
 // 1. Enamad & Trust Badge Component (Safe Attribute Parsing + Empty Link Support)
@@ -783,27 +784,43 @@ export const LegalTrustViews: React.FC<{
                     {toFa(supportPhone)}
                   </span>
                 </a>
-                {(storeSettings.workshopConsultants || [])
-                  .filter((c) => c && c.isActive !== false && (c.name.trim() || c.phone.trim()))
-                  .map((cons) => (
-                    <a
-                      key={cons.id}
-                      href={`tel:${cons.phone.replace(/[^0-9+]/g, '') || '09151182490'}`}
-                      className="flex items-center gap-2.5 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 font-bold text-stone-800 dark:text-stone-200"
-                    >
-                      <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
-                      <div className="min-w-0">
-                        <div>{cons.name}</div>
-                        <div className="text-[10.5px] font-normal text-stone-500 dark:text-stone-400">
-                          {cons.roleTitle}
-                          {cons.specialty ? ` · ${cons.specialty}` : ''}
+                {(() => {
+                  const normPhone = (p: string) =>
+                    String(p || '')
+                      .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+                      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                      .replace(/[^\d]/g, '');
+                  const seenPhones = new Set<string>();
+                  const primaryNorm = normPhone(supportPhone || '09151182490');
+                  if (primaryNorm) seenPhones.add(primaryNorm);
+                  return (storeSettings.workshopConsultants || [])
+                    .filter((c) => {
+                      if (!c || c.isActive === false || (!c.name.trim() && !c.phone.trim())) return false;
+                      const pNorm = normPhone(c.phone);
+                      if (pNorm && seenPhones.has(pNorm)) return false;
+                      if (pNorm) seenPhones.add(pNorm);
+                      return true;
+                    })
+                    .map((cons) => (
+                      <a
+                        key={cons.id}
+                        href={`tel:${cons.phone.replace(/[^0-9+]/g, '') || '09151182490'}`}
+                        className="flex items-center gap-2.5 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200 dark:border-stone-700 font-bold text-stone-800 dark:text-stone-200"
+                      >
+                        <Phone className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <div>{cons.name}</div>
+                          <div className="text-[10.5px] font-normal text-stone-500 dark:text-stone-400">
+                            {cons.roleTitle}
+                            {cons.specialty ? ` · ${cons.specialty}` : ''}
+                          </div>
                         </div>
-                      </div>
-                      <span dir="ltr" className="mr-auto font-black font-mono">
-                        {toFa(cons.phone)}
-                      </span>
-                    </a>
-                  ))}
+                        <span dir="ltr" className="mr-auto font-black font-mono">
+                          {toFa(cons.phone)}
+                        </span>
+                      </a>
+                    ));
+                })()}
                 <div className="flex items-start gap-2.5 p-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/70">
                   <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
@@ -860,11 +877,12 @@ export const LegalTrustViews: React.FC<{
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
-              <iframe
-                title={`نقشه موقعیت ${brandName} در ${workshopCity}`}
-                loading="lazy"
-                className="w-full h-56 border-0"
-                src={`https://www.openstreetmap.org/export/embed.html?bbox=${mapBbox}&layer=mapnik&marker=${resolvedCoords.lat}%2C${resolvedCoords.lng}`}
+              <LocationTileMap
+                lat={resolvedCoords.lat}
+                lng={resolvedCoords.lng}
+                title={brandName}
+                subtitle={workshopCity}
+                heightClassName="h-60"
               />
             </div>
           </div>
