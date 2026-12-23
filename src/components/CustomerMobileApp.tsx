@@ -43,6 +43,7 @@ import {
 } from '../utils/globalAudioManager';
 import { UnifiedAudioTimeline } from './UnifiedAudioTimeline';
 import { CatalogComparisonSection } from './CatalogComparisonSection';
+import { RostarPackaging3D } from './RostarPackaging3D';
 import { FertilizerEfficiencyChart } from './FertilizerEfficiencyChart';
 import { StoreProduct, PackageOption, CartItem, CustomerOrder, UserAccount, OrderStatus, WorkshopStoreSettings, CustomerReviewItem, CustomerQuestionItem } from '../types/storefront';
 import { getStoreProducts } from '../data/storefrontProducts';
@@ -2781,8 +2782,8 @@ export function CustomerMobileApp({
 
   return (
     <div
-      className={`w-full min-h-screen bg-stone-100 dark:bg-stone-950 text-stone-900 dark:text-stone-100 flex flex-col font-sans pb-10 relative ${
-        isMobilePreview ? 'max-w-md mx-auto shadow-2xl border-x border-stone-200 dark:border-stone-800' : ''
+      className={`w-full min-h-screen bg-[#f5f0e3]/65 dark:bg-[#06130e] text-stone-900 dark:text-[#f3efe2] flex flex-col font-sans pb-10 relative ${
+        isMobilePreview ? 'max-w-md mx-auto shadow-2xl border-x border-[#d4af37]/25 dark:border-[#1a382b]' : ''
       }`}
       dir="rtl"
     >
@@ -2798,27 +2799,27 @@ export function CustomerMobileApp({
         faqItems={storeFaqSchemaItems}
         reviews={(storeSettings.customerReviews || []).filter((r) => r.approved)}
       />
-      {/* Sticky Top Storefront Header + Integrated Top Navigation Bar */}
-      <header className="sticky top-[var(--global-header-h,0px)] z-40 bg-emerald-800 text-white border-b border-emerald-950/50 no-print">
-        <div className={`${isMobilePreview ? 'px-3 py-2' : 'w-full px-3 sm:px-6 lg:px-8 py-2'} flex items-center justify-between gap-2`}>
+      {/* Sticky Top Storefront Header + Integrated Royal Emerald & Gold Navigation */}
+      <header className="sticky top-[var(--global-header-h,0px)] z-40 bg-gradient-to-l from-[#032317] via-[#063b27] to-[#04291b] text-[#faf8f2] border-b border-[#d4af37]/40 shadow-md no-print">
+        <div className={`${isMobilePreview ? 'px-3 py-2.5' : 'w-full px-3 sm:px-6 lg:px-8 py-2.5'} flex items-center justify-between gap-2`}>
           <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={appLogoSrc}
               alt={activeStoreName}
               onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
-              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-white/25 bg-white shrink-0"
+              className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-cover border border-[#d4af37]/60 bg-[#04291b] shrink-0 shadow-sm"
             />
             <div className="min-w-0">
-              <h1 className="text-xs sm:text-sm font-bold leading-tight truncate">{activeStoreName}</h1>
-              <p className="text-[10px] sm:text-[11px] text-emerald-200 truncate">
-                {storeSettings.appTagline || 'فروشگاه آنلاین کارگاه و محاسبه‌گر تخصصی'}
+              <h1 className="text-xs sm:text-sm font-extrabold leading-tight truncate text-[#f5e7b2]">{activeStoreName}</h1>
+              <p className="text-[10px] sm:text-[11px] text-[#cfe0d6]/85 truncate">
+                {storeSettings.appTagline || 'کود ارگانیک طبیعی و محصولات زیست‌فناوری خاک'}
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div
-              className="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-emerald-900/70 border border-emerald-600/40 text-amber-200 font-mono tabular-nums text-[10.5px] font-bold items-center gap-1 whitespace-nowrap shrink-0"
+              className="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-[#032317]/80 border border-[#d4af37]/30 text-[#f0d788] font-mono tabular-nums text-[10.5px] font-bold items-center gap-1 whitespace-nowrap shrink-0"
               title={`ساعت و تاریخ دستگاه شما: ${deviceClock.weekdayDateStr}`}
             >
               <span>🕒</span>
@@ -2907,14 +2908,14 @@ export function CustomerMobileApp({
           </div>
         </div>
 
-        {/* Integrated Single-Row Navigation Bar */}
+        {/* Integrated Single-Row Royal Emerald & Antique Gold Navigation Bar */}
         <nav
           aria-label="ناوبری اصلی فروشگاه"
-          className="bg-emerald-900/80 border-t border-white/10"
+          className="bg-[#032116]/90 border-t border-[#d4af37]/20"
         >
           <div
             className={`${
-              isMobilePreview ? 'px-2 py-1' : 'w-full px-3 sm:px-6 lg:px-8 py-1'
+              isMobilePreview ? 'px-2 py-1.5' : 'w-full px-3 sm:px-6 lg:px-8 py-1.5'
             } flex items-center justify-start sm:justify-center gap-1 sm:gap-1.5 overflow-x-auto scrollbar-none`}
           >
             <a
@@ -2922,8 +2923,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('catalog'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'catalog'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>🌿</span>
@@ -2936,8 +2937,8 @@ export function CustomerMobileApp({
                 onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('calculator'))}
                 className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                   !activeLegalPage && !activeBlogState.open && mobileTab === 'calculator'
-                    ? 'bg-white text-emerald-950 font-extrabold'
-                    : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                    ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                    : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
                 }`}
               >
                 <span>🧮</span>
@@ -2950,8 +2951,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('tips'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'tips'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>✨</span>
@@ -2963,8 +2964,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('weather'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'weather'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>🌤️</span>
@@ -2976,14 +2977,14 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('cart'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'cart'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>🛒</span>
               <span>سبد خرید</span>
               {cartTotals.totalItemsCount > 0 && (
-                <span className="bg-amber-400 text-stone-950 font-mono tabular-nums font-extrabold text-[10px] px-1.5 py-0.5 rounded">
+                <span className="bg-[#f0d788] text-[#042418] font-mono tabular-nums font-extrabold text-[10px] px-1.5 py-0.5 rounded">
                   {toFa(cartTotals.totalItemsCount)}
                 </span>
               )}
@@ -2994,8 +2995,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('orders'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'orders'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>📦</span>
@@ -3007,8 +3008,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('club'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'club'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>🎁</span>
@@ -3020,8 +3021,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => openBlogView(null))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 activeBlogState.open
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>📰</span>
@@ -3033,8 +3034,8 @@ export function CustomerMobileApp({
               onClick={(e) => handleSpaLinkClick(e, () => navigateCustomerTab('profile'))}
               className={`whitespace-nowrap shrink-0 min-h-[36px] flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] sm:text-xs transition-colors ${
                 !activeLegalPage && !activeBlogState.open && mobileTab === 'profile'
-                  ? 'bg-white text-emerald-950 font-extrabold'
-                  : 'text-emerald-100/90 hover:bg-white/10 hover:text-white font-semibold'
+                  ? 'bg-gradient-to-l from-[#f0d788] via-[#d4af37] to-[#c49736] text-[#042418] font-extrabold shadow-xs'
+                  : 'text-[#e3e9e4]/90 hover:bg-white/10 hover:text-[#f5e7b2] font-semibold'
               }`}
             >
               <span>👤</span>
@@ -3097,89 +3098,209 @@ export function CustomerMobileApp({
         {/* ===================== TAB 1: CATALOG ===================== */}
         {!activeLegalPage && !activeBlogState.open && mobileTab === 'catalog' && (
           <>
-            {/* Factory Standard Promo Banner */}
-            <div className={`bg-gradient-to-l from-emerald-900 via-stone-900 to-emerald-950 text-white rounded-2xl p-4 sm:p-5 shadow-md border border-emerald-800/40 relative overflow-hidden ${isMobilePreview ? 'space-y-3' : 'flex flex-col lg:flex-row lg:items-center justify-between gap-4'}`}>
-              <div className="relative z-10 space-y-2 flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-block border-b border-amber-400/70 pb-1 text-[11px] font-bold text-amber-300">
-                    {(() => {
-                      const showIsiri = isIsiriStandardVisible(storeSettings);
-                      const rawHero = storeSettings.storeHeroBadgeText?.trim() || '';
-                      if (rawHero) {
-                        return showIsiri ? rawHero : rawHero.replace(/تولید استاندارد\s*ISIRI\s*·\s*/gi, '').trim();
-                      }
-                      return showIsiri
-                        ? `تولید استاندارد ISIRI · عرضه مستقیم از ${activeStoreName}`
-                        : `عرضه مستقیم از ${activeStoreName}`;
-                    })()}
-                  </div>
-                  {isIsiriStandardVisible(storeSettings) && (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-800/80 border border-emerald-500/40 text-[10px] font-bold text-emerald-100">
-                      <ShieldCheck className="w-3 h-3 text-amber-300" />
-                      <span>{toFa(storeSettings.isiriStandardCode || 'ISIRI 13724')}</span>
+            {/* Flagship 3D Royal Emerald & Antique Gold Packaging Hero */}
+            <section className="rostar-hero-surface rostar-gold-double-border text-[#faf8f2] rounded-3xl p-5 sm:p-7 lg:p-9 shadow-xl relative overflow-hidden">
+              {/* Subtle Botanical Gold Corner Flourishes (echoing packaging corners) */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 80 80"
+                className="pointer-events-none absolute top-2.5 right-2.5 w-12 h-12 sm:w-16 sm:h-16 text-[#d4af37]/40"
+                fill="none"
+              >
+                <path d="M74 6C50 8 28 18 16 38C10 48 7 60 6 74" stroke="currentColor" strokeWidth="1.4" />
+                <path d="M62 6C42 12 28 24 20 42" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+                <path d="M74 18C58 22 44 30 34 44" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+                <circle cx="14" cy="14" r="2.2" fill="currentColor" opacity="0.8" />
+                <path d="M52 14C44 12 40 20 48 22C54 23 58 16 52 14Z" fill="currentColor" opacity="0.35" />
+                <path d="M18 46C15 38 24 36 25 44C26 50 20 52 18 46Z" fill="currentColor" opacity="0.35" />
+              </svg>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 80 80"
+                className="pointer-events-none absolute top-2.5 left-2.5 w-12 h-12 sm:w-16 sm:h-16 text-[#d4af37]/40 -scale-x-100"
+                fill="none"
+              >
+                <path d="M74 6C50 8 28 18 16 38C10 48 7 60 6 74" stroke="currentColor" strokeWidth="1.4" />
+                <path d="M62 6C42 12 28 24 20 42" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+                <path d="M74 18C58 22 44 30 34 44" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+                <circle cx="14" cy="14" r="2.2" fill="currentColor" opacity="0.8" />
+                <path d="M52 14C44 12 40 20 48 22C54 23 58 16 52 14Z" fill="currentColor" opacity="0.35" />
+                <path d="M18 46C15 38 24 36 25 44C26 50 20 52 18 46Z" fill="currentColor" opacity="0.35" />
+              </svg>
+
+              <div
+                className={`relative z-10 ${
+                  isMobilePreview
+                    ? 'flex flex-col gap-5'
+                    : 'grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center'
+                }`}
+              >
+                {/* Right Column: Editorial Brand Story, Real Specs & Actions */}
+                <div className={`${isMobilePreview ? 'space-y-4 text-center' : 'lg:col-span-7 space-y-5 text-right'}`}>
+                  <div className={`flex flex-wrap items-center gap-2 ${isMobilePreview ? 'justify-center' : 'justify-start'}`}>
+                    <span className="border-b border-[#d4af37]/75 pb-1 text-[11px] sm:text-xs font-bold text-[#f0d788]">
+                      {(() => {
+                        const showIsiri = isIsiriStandardVisible(storeSettings);
+                        const rawHero = storeSettings.storeHeroBadgeText?.trim() || '';
+                        if (rawHero) {
+                          return showIsiri ? rawHero : rawHero.replace(/تولید استاندارد\s*ISIRI\s*·\s*/gi, '').trim();
+                        }
+                        return showIsiri
+                          ? `کود ارگانیک طبیعی · تولید استاندارد ISIRI · ${activeStoreName}`
+                          : `کود ارگانیک طبیعی · عرضه مستقیم از ${activeStoreName}`;
+                      })()}
                     </span>
-                  )}
-                  <AdminSectionEditButton
-                    visible={isAdminLiveEditActive}
-                    variant="dark-surface"
-                    label="ویرایش بنر هیرو"
-                    onEdit={() => setAdminEditTarget({ section: 'hero_banner' })}
+                    {isIsiriStandardVisible(storeSettings) && (
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#dbe8e1]">
+                        <span aria-hidden="true" className="text-[#d4af37]">·</span>
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#f0d788]" />
+                        <span>{toFa(storeSettings.isiriStandardCode || 'ISIRI 13724')}</span>
+                      </span>
+                    )}
+                    <AdminSectionEditButton
+                      visible={isAdminLiveEditActive}
+                      variant="dark-surface"
+                      label="ویرایش بنر هیرو"
+                      onEdit={() => setAdminEditTarget({ section: 'hero_banner' })}
+                    />
+                  </div>
+
+                  <div className="space-y-2.5">
+                    <h2
+                      className={`font-extrabold text-[#faf8f2] leading-[1.35] ${
+                        isMobilePreview ? 'text-xl' : 'text-2xl sm:text-3xl lg:text-[2.15rem]'
+                      }`}
+                      style={{ textWrap: 'balance' }}
+                    >
+                      {storeSettings.qualityGuaranteeTitle?.trim() ||
+                        'ورمی‌کمپوست خالص درجه‌یک، غنی‌شده با عناصر میکرو و ماکرو'}
+                    </h2>
+                    <p
+                      className={`text-[#d9e7df]/90 leading-relaxed ${
+                        isMobilePreview ? 'text-xs' : 'text-xs sm:text-sm max-w-2xl'
+                      }`}
+                    >
+                      {storeSettings.qualityGuaranteeSubtitle?.trim() ||
+                        'محصول کاملاً طبیعی و ارگانیک برای باغبانی، گلکاری، گلخانه‌ها و مزارع؛ بهبوددهنده ساختار و فعال‌کننده بیولوژیک خاک با تضمین آنالیز آزمایشگاهی.'}
+                    </p>
+                  </div>
+
+                  {/* Unboxed Real Chemistry Spec Strip (from packaging artwork) */}
+                  <div
+                    className={`grid ${
+                      isMobilePreview ? 'grid-cols-2 gap-2' : 'grid-cols-2 sm:grid-cols-4 gap-3'
+                    } pt-2 pb-1 border-y border-[#d4af37]/25 text-center sm:text-right`}
+                  >
+                    {[
+                      { label: 'ماده آلی کل', value: '۴۵٪' },
+                      { label: 'کربن آلی', value: '۳۰٪' },
+                      { label: 'NPK (نیتروژن/فسفر/پتاس)', value: '۲ / ۱.۵ / ۱.۸' },
+                      { label: 'اسیدیته (pH)', value: '۷.۲ خنثی' },
+                    ].map((spec) => (
+                      <div key={spec.label} className="py-1.5">
+                        <div className="text-sm sm:text-base font-extrabold text-[#f0d788] tabular-nums">
+                          {spec.value}
+                        </div>
+                        <div className="text-[10.5px] text-[#cfe0d6]/85 mt-0.5">{spec.label}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Primary & Secondary Actions */}
+                  <div className={`flex flex-wrap items-center gap-2.5 pt-1 ${isMobilePreview ? 'justify-center' : 'justify-start'}`}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const flagship =
+                          products.find((p) => p.id === 'prod-vermicompost-grade-a') || products[0];
+                        if (flagship) openProductDrawer(flagship, false);
+                      }}
+                      className="rostar-gold-cta whitespace-nowrap shrink-0 px-5 py-2.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ShoppingBag className="w-4 h-4" />
+                      <span>خرید ورمی‌کمپوست رُستار</span>
+                    </button>
+
+                    {calculatorEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => navigateCustomerTab('calculator')}
+                        className="whitespace-nowrap shrink-0 px-4 py-2.5 bg-[#0a5437]/80 hover:bg-[#0f6b47] text-[#faf8f2] border border-[#d4af37]/40 rounded-xl text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>🧮</span>
+                        <span>محاسبه‌گر کود</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => navigateCustomerTab('tips')}
+                      className="whitespace-nowrap shrink-0 px-3.5 py-2.5 bg-white/8 hover:bg-white/14 text-[#e9dec0] border border-white/15 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>✨</span>
+                      <span>نکات طلایی</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => navigateCustomerTab('weather')}
+                      className="whitespace-nowrap shrink-0 px-3.5 py-2.5 bg-white/8 hover:bg-white/14 text-[#e9dec0] border border-white/15 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>🌤️</span>
+                      <span>هواشناسی</span>
+                    </button>
+
+                    {activeWorkshopConsultants.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setIsConsultantsModalOpen(true)}
+                        className="whitespace-nowrap shrink-0 px-3.5 py-2.5 bg-white/8 hover:bg-white/14 text-[#e9dec0] border border-white/15 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <span>📞</span>
+                        <span>مشاوره ({toFa(activeWorkshopConsultants.length + 1)})</span>
+                      </button>
+                    ) : (
+                      <a
+                        href={`tel:${normalizeDigits(storeSettings.agronomistPhone || storeSettings.supportPhone).replace(/[^\d+]/g, '') || '09151182490'}`}
+                        className="whitespace-nowrap shrink-0 px-3.5 py-2.5 bg-white/8 hover:bg-white/14 text-[#e9dec0] border border-white/15 rounded-xl text-xs font-semibold transition-colors flex items-center gap-1.5"
+                      >
+                        <span>📞</span>
+                        <span>مشاوره</span>
+                      </a>
+                    )}
+                  </div>
+
+                  {/* Subtle Heritage Provenance Line */}
+                  <div
+                    className={`flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#e7d8ad]/85 ${
+                      isMobilePreview ? 'justify-center' : 'justify-start'
+                    }`}
+                  >
+                    <span>۱۰۰٪ ارگانیک</span>
+                    <span aria-hidden="true" className="text-[#d4af37]/60">·</span>
+                    <span>فعال‌کننده بیولوژیک خاک</span>
+                    <span aria-hidden="true" className="text-[#d4af37]/60">·</span>
+                    <span className="tabular-nums">پروانه تولید: ۰۰/۳۸۱</span>
+                  </div>
+                </div>
+
+                {/* Left Column: Interactive 3D Packaging Showcase */}
+                <div className={`${isMobilePreview ? '' : 'lg:col-span-5'} flex items-center justify-center`}>
+                  <RostarPackaging3D
+                    storeName={activeStoreName}
+                    compact={isMobilePreview}
+                    onInspectProduct={() => {
+                      const flagship =
+                        products.find((p) => p.id === 'prod-vermicompost-grade-a') || products[0];
+                      if (flagship) openProductDrawer(flagship, false);
+                    }}
                   />
                 </div>
-                <h2 className="text-sm sm:text-base font-extrabold text-emerald-50 leading-snug">
-                  {storeSettings.qualityGuaranteeTitle?.trim() || 'ورمیکمپوست غنی‌شده، کمپوست سنتی و بیوکودها'}
-                </h2>
-                <p className="text-[11px] sm:text-xs text-stone-300 leading-relaxed max-w-3xl">
-                  {storeSettings.qualityGuaranteeSubtitle?.trim() || storeSettings.minOrderNotice}
-                </p>
               </div>
-              <div className={`${isMobilePreview ? 'pt-3 border-t border-white/10' : 'pt-3 lg:pt-0 border-t lg:border-t-0 border-white/10 shrink-0'} flex flex-wrap items-center gap-2 relative z-10`}>
-                {calculatorEnabled && (
-                  <button
-                    onClick={() => navigateCustomerTab('calculator')}
-                    className="px-3.5 py-2 bg-amber-400 hover:bg-amber-300 text-stone-950 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5"
-                  >
-                    <span>🧮</span>
-                    <span>محاسبه‌گر کود</span>
-                  </button>
-                )}
-                <button
-                  onClick={() => navigateCustomerTab('tips')}
-                  className="px-3.5 py-2 bg-emerald-700/90 hover:bg-emerald-600 text-white border border-emerald-500/40 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
-                >
-                  <span>✨</span>
-                  <span>نکات طلایی باغبانی</span>
-                </button>
-                <button
-                  onClick={() => navigateCustomerTab('weather')}
-                  className="px-3.5 py-2 bg-sky-700/90 hover:bg-sky-600 text-white border border-sky-400/40 rounded-xl text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
-                >
-                  <span>🌤️</span>
-                  <span>هواشناسی آنلاین</span>
-                </button>
-                {activeWorkshopConsultants.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setIsConsultantsModalOpen(true)}
-                    className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <span>📞</span>
-                    <span>مشاوره ({(activeWorkshopConsultants.length + 1).toLocaleString('fa-IR')})</span>
-                  </button>
-                ) : (
-                  <a
-                    href={`tel:${normalizeDigits(storeSettings.agronomistPhone || storeSettings.supportPhone).replace(/[^\d+]/g, '') || '09151182490'}`}
-                    className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
-                  >
-                    <span>📞</span>
-                    <span>مشاوره</span>
-                  </a>
-                )}
-              </div>
-            </div>
+            </section>
 
             {/* Search, In-Stock Filter, Sort & Category Strip */}
-            <div className="bg-white dark:bg-stone-900 p-3 sm:p-3.5 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-xs space-y-2.5">
+            <div className="bg-white dark:bg-[#0b1f17] p-3 sm:p-3.5 rounded-2xl border border-[#e2d7bc] dark:border-[#1c3d2f] shadow-xs space-y-2.5">
               <div className={isMobilePreview ? 'space-y-2.5' : 'flex flex-col lg:flex-row lg:items-center justify-between gap-2.5'}>
                 <div className={`relative ${isMobilePreview ? 'w-full' : 'w-full lg:w-80 shrink-0'}`}>
                   <input
@@ -3209,10 +3330,10 @@ export function CustomerMobileApp({
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`min-h-[38px] px-3 py-1.5 rounded-xl whitespace-nowrap shrink-0 transition-all ${
+                      className={`min-h-[38px] px-3 py-1.5 rounded-xl whitespace-nowrap shrink-0 transition-all border ${
                         selectedCategory === cat.id
-                          ? 'bg-emerald-800 text-white font-bold shadow-xs'
-                          : 'bg-stone-50 dark:bg-stone-800 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-700 hover:bg-stone-100 dark:hover:bg-stone-700'
+                          ? 'bg-[#063b27] text-[#f5e7b2] border-[#d4af37]/50 font-bold shadow-xs'
+                          : 'bg-[#faf8f2] dark:bg-[#0f291e] text-stone-700 dark:text-[#d8e5dd] border-[#e2d7bc] dark:border-[#1f4233] hover:border-[#d4af37]/60'
                       }`}
                     >
                       {cat.label}
@@ -3359,10 +3480,10 @@ export function CustomerMobileApp({
                 return (
                   <div
                     key={prod.id}
-                    className={`group product-card-shell bg-white dark:bg-stone-900 rounded-2xl overflow-hidden border flex flex-col justify-between ${
+                    className={`group product-card-shell bg-white dark:bg-[#0b1f17] rounded-2xl overflow-hidden border flex flex-col justify-between ${
                       selectedCartQty > 0
-                        ? 'border-emerald-600 dark:border-emerald-600 ring-1 ring-emerald-500/25 shadow-md'
-                        : 'border-stone-200 dark:border-stone-800 hover:border-emerald-400 dark:hover:border-emerald-700'
+                        ? 'border-[#d4af37] dark:border-[#d4af37]/80 ring-1 ring-[#d4af37]/30 shadow-md'
+                        : 'border-[#e4dac2] dark:border-[#1a3a2c] hover:border-[#d4af37]/70 dark:hover:border-[#d4af37]/60'
                     }`}
                   >
                     <div>
@@ -3959,7 +4080,7 @@ export function CustomerMobileApp({
                                 disabled={!prod.inStock || Boolean(currentPkg.isOutOfStock)}
                                 className={`min-h-[38px] px-3.5 py-2 rounded-xl font-bold text-[11px] shadow-sm transition-all flex items-center gap-1 ${
                                   prod.inStock && !currentPkg.isOutOfStock
-                                    ? 'bg-emerald-700 hover:bg-emerald-800 text-white'
+                                    ? 'bg-[#063b27] hover:bg-[#0a5437] text-[#f5e7b2] border border-[#d4af37]/40'
                                     : 'bg-stone-300 dark:bg-stone-800 text-stone-500 cursor-not-allowed'
                                 }`}
                               >
@@ -4040,17 +4161,17 @@ export function CustomerMobileApp({
         {(mobileTab === 'catalog' || Boolean(activeLegalPage) || activeBlogState.open) && (
             <footer
               aria-label="اطلاعات، امکانات و تماس فروشگاه"
-              className="mt-6 bg-white dark:bg-stone-900 rounded-2xl border border-stone-200 dark:border-stone-800 shadow-sm overflow-hidden"
+              className="mt-6 bg-white dark:bg-[#0b1f17] rounded-2xl border border-[#e2d7bc] dark:border-[#1c3d2f] border-t-2 border-t-[#d4af37]/75 shadow-sm overflow-hidden"
             >
               {/* Top Row: Brand Identity, Return-to-Top, and Direct Hotline */}
-              <div className="p-4 sm:p-6 border-b border-stone-200 dark:border-stone-800 space-y-4">
+              <div className="p-4 sm:p-6 border-b border-[#e9e0ca] dark:border-[#183529] space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <img
                       src={appLogoSrc}
                       alt={storeSettings.workshopName}
                       onError={(e) => applyImageFallback(e, 'pwa-512x512.png')}
-                      className="w-11 h-11 rounded-xl object-cover border border-stone-200 dark:border-stone-700 bg-white shrink-0 shadow-xs"
+                      className="w-11 h-11 rounded-xl object-cover border border-[#d4af37]/50 bg-[#04291b] shrink-0 shadow-xs"
                     />
                     <div className="min-w-0">
                       <div className="text-sm sm:text-base font-extrabold text-stone-900 dark:text-stone-100 truncate">

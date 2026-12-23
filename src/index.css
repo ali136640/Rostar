@@ -4,6 +4,19 @@
 @theme {
   --font-sans: 'Vazirmatn', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'Vazirmatn', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-rostar-emerald-950: #032317;
+  --color-rostar-emerald-900: #063b27;
+  --color-rostar-emerald-800: #0a5437;
+  --color-rostar-emerald-700: #0f6b47;
+  --color-rostar-gold-300: #f0d788;
+  --color-rostar-gold-400: #e7c86b;
+  --color-rostar-gold-500: #d4af37;
+  --color-rostar-gold-600: #b88b2e;
+  --color-rostar-gold-700: #8f6a1c;
+  --color-rostar-parchment-50: #faf8f2;
+  --color-rostar-parchment-100: #f5f0e3;
+  --color-rostar-parchment-200: #ebe2cc;
+  --color-rostar-soil-900: #3a2417;
 }
 
 @layer base {
@@ -38,7 +51,7 @@
   }
 
   :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-    outline: 2px solid #059669;
+    outline: 2px solid #d4af37;
     outline-offset: 2px;
   }
 }
@@ -58,6 +71,106 @@
   to {
     opacity: 1;
   }
+}
+
+@keyframes rostarFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes rostarShadowPulse {
+  0%, 100% {
+    transform: scaleX(1) scaleY(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleX(0.88) scaleY(0.86);
+    opacity: 0.34;
+  }
+}
+
+@keyframes rostarGoldSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.32;
+  }
+  55% {
+    opacity: 0.08;
+  }
+  100% {
+    transform: translateX(180%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.rostar-hero-surface {
+  background:
+    radial-gradient(ellipse 70% 80% at 18% 45%, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.04) 45%, transparent 72%),
+    radial-gradient(ellipse 65% 65% at 82% 20%, rgba(16, 128, 82, 0.36) 0%, transparent 65%),
+    linear-gradient(135deg, #032317 0%, #063b27 48%, #04291b 100%);
+}
+
+.rostar-gold-double-border {
+  box-shadow:
+    inset 0 0 0 1px rgba(212, 175, 55, 0.48),
+    inset 0 0 0 5px rgba(4, 41, 27, 0.55),
+    inset 0 0 0 6px rgba(212, 175, 55, 0.22);
+}
+
+.rostar-gold-cta {
+  background: linear-gradient(135deg, #f0d788 0%, #d4af37 52%, #b88b2e 100%);
+  color: #042418;
+  box-shadow: 0 8px 22px -8px rgba(212, 175, 55, 0.55), inset 0 1px 0 rgba(255, 250, 230, 0.7);
+}
+
+.rostar-gold-cta:hover {
+  background: linear-gradient(135deg, #f5e09b 0%, #dcba48 52%, #c49736 100%);
+  box-shadow: 0 12px 26px -8px rgba(212, 175, 55, 0.65), inset 0 1px 0 rgba(255, 252, 240, 0.85);
+}
+
+.rostar-perspective-stage {
+  perspective: 1400px;
+  perspective-origin: 50% 44%;
+}
+
+.rostar-pouch-float {
+  animation: rostarFloatSlow 5.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.rostar-pouch-float.is-paused {
+  animation-play-state: paused;
+}
+
+.rostar-pouch-shadow {
+  animation: rostarShadowPulse 5.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.rostar-pouch-shadow.is-paused {
+  animation-play-state: paused;
+}
+
+.rostar-pouch-3d {
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+.rostar-pouch-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rostar-foil-sweep {
+  animation: rostarGoldSweep 6.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  pointer-events: none;
 }
 
 .animate-fade-in {
@@ -81,11 +194,20 @@
     transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 200ms ease;
+  transform-style: preserve-3d;
 }
 
 .product-card-shell:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 30px -12px rgba(6, 95, 70, 0.16), 0 6px 14px -8px rgba(12, 10, 9, 0.1);
+  transform: translateY(-4px);
+  box-shadow:
+    0 20px 36px -16px rgba(6, 59, 39, 0.24),
+    0 8px 18px -10px rgba(212, 175, 55, 0.22);
+}
+
+.dark .product-card-shell:hover {
+  box-shadow:
+    0 20px 38px -14px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(212, 175, 55, 0.26);
 }
 
 .product-card-media,
@@ -98,7 +220,7 @@
 
 .product-card-shell:hover .product-card-media,
 .product-drawer-media-frame:hover .product-drawer-image {
-  transform: scale(1.035);
+  transform: scale(1.04);
 }
 
 .product-drawer-media-frame {
@@ -106,19 +228,23 @@
 }
 
 .product-drawer-media-frame:hover {
-  box-shadow: 0 16px 32px -14px rgba(6, 95, 70, 0.22);
+  box-shadow: 0 16px 32px -14px rgba(6, 59, 39, 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in {
-    animation: none;
+  .animate-fade-in,
+  .rostar-pouch-float,
+  .rostar-pouch-shadow,
+  .rostar-foil-sweep {
+    animation: none !important;
   }
   .product-drawer-backdrop,
   .product-drawer-panel,
   .product-card-shell,
   .product-card-media,
   .product-drawer-image,
-  .product-drawer-media-frame {
+  .product-drawer-media-frame,
+  .rostar-pouch-3d {
     transition-duration: 1ms !important;
     transform: none !important;
   }
